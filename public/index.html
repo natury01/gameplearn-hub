@@ -107,7 +107,11 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
   </div>
 
   <div id="cat" class="grid cols-3">
-    <div class="card muted"><span class="loading"></span> กำลังโหลดรายชื่อเกม…</div>
+    <!-- [V.1.6.50] โครงร่างการ์ดระหว่างโหลด (ขนาดเท่าการ์ดจริง · ไม่ใช่ .gcard) — สคริปต์แทนทั้งก้อนเมื่อรายชื่อมาถึง -->
+    <p class="sr-only" role="status">กำลังโหลดรายชื่อเกม…</p>
+    <div class="card sk-card" aria-hidden="true"><div class="sk sk-cover"></div><div class="sk-body"><div class="sk sk-line w85"></div><div class="sk sk-line w60"></div></div></div>
+    <div class="card sk-card" aria-hidden="true"><div class="sk sk-cover"></div><div class="sk-body"><div class="sk sk-line w85"></div><div class="sk sk-line w60"></div></div></div>
+    <div class="card sk-card" aria-hidden="true"><div class="sk sk-cover"></div><div class="sk-body"><div class="sk sk-line w85"></div><div class="sk sk-line w60"></div></div></div>
   </div>
 
   <!-- บล็อก "สำหรับคุณครู" 4 การ์ด เคยอยู่ตรงนี้ — ครูสั่งให้เอาออก

@@ -87,8 +87,9 @@ html[data-theme="dark"] .viz { --s1: #3987e5; --s2: #d95926; --gridline: rgba(25
           <select id="f-grade"><option value="">ทุกชั้น</option></select></label>
         <label class="f">ห้อง
           <select id="f-room"><option value="">ทุกห้อง</option></select></label>
+        <!-- [V.1.6.49 · มติครู 29 พ.ย. ข2-ง ทาง 2] เลือกเกมก่อนเสมอ — ไม่มี "ทุกเกม" (คะแนนแต่ละเกมมาจากเครื่องมือวัดคนละชุด ไม่เฉลี่ยข้ามเกม) -->
         <label class="f">เกม
-          <select id="f-game"><option value="">ทุกเกม</option></select></label>
+          <select id="f-game"></select></label>
         <!-- [V.1.6.31 · A12] ทางออกจากตัวกรองในกริ๊กเดียว — เดิมครูที่เลือกไป 3 ช่องแล้วเจอจอว่าง
              ต้องไล่ตั้งกลับทีละช่องเองว่าช่องไหนทำข้อมูลหาย
              [V.1.6.32 · HUB ทัก] เลิก inline style — ปุ่มเป็น grid item เลยยืดเท่าช่อง select
@@ -96,6 +97,7 @@ html[data-theme="dark"] .viz { --s1: #3987e5; --s2: #d95926; --gridline: rgba(25
         <button type="button" class="btn btn-sm" id="f-clear">↺ ล้างตัวกรอง</button>
       </div>
       <div class="muted small" id="scope-note" style="margin-top:8px" role="status"></div>
+      <div class="muted small" id="game-note" style="margin-top:4px">ดูทีละเกม — คะแนนแต่ละเกมมาจากเครื่องมือวัดคนละชุด จึงไม่นำมาเฉลี่ยรวมข้ามเกม</div>
     </section>
 
     <div id="content"><div class="card loading">กำลังโหลดข้อมูล…</div></div>
@@ -110,7 +112,7 @@ html[data-theme="dark"] .viz { --s1: #3987e5; --s2: #d95926; --gridline: rgba(25
 
   <footer class="foot">
     <div>เกมเพลิน (GamePlearn) · ทุกเกม คืออีกขั้นของการเรียนรู้</div>
-    <div style="margin-top:6px"><a href="./#games">ดูเกมทั้งหมด</a> · <a href="standards.html">มาตรฐานและตัวชี้วัด</a></div>
+    <div class="foot-links" style="margin-top:6px"><a href="./#games">ดูเกมทั้งหมด</a> · <a href="standards.html">มาตรฐานและตัวชี้วัด</a></div>
   </footer>
 </div>
 
@@ -210,7 +212,7 @@ html[data-theme="dark"] .viz { --s1: #3987e5; --s2: #d95926; --gridline: rgba(25
         /* [V.1.6.40 · มติครู 8 ก.ย.] ค่าเฉลี่ยที่เผยแพร่ต้องแสดงตัวหารที่ใช้คำนวณเสมอ — บทเรียน 86.1 (นับหัว 57 เฉลี่ยจาก 2) */
         s += '<text x="' + tip + '" y="' + (y + 21) + '" fill="var(--ink)" font-size="13"'
           + ' font-weight="600">' + r.v + (opt.unit || '') + '</text>'
-          + (r.vnote ? '<text x="' + tip + '" y="' + (y + 21) + '" dx="' + (String(r.v).length * 8 + 12) + '" fill="var(--muted)" font-size="11.5">' + esc(r.vnote) + '</text>' : '');
+          + (r.vnote ? '<text x="' + tip + '" y="' + (y + 21) + '" dx="' + (String(r.v).length * 8 + 12) + '" fill="var(--muted)" font-size="12">' + esc(r.vnote) + '</text>' : '');
       } else {
         /* [V.1.6.37] แถวที่ไม่มีค่าบอกเหตุของตัวเองได้ (r.empty) — "หลักฐานไม่เพียงพอ" กับ
            "ยังไม่มีผลส่งขึ้นมา" เป็นคนละเรื่อง ต้องไม่ใช้ข้อความกลางประโยคเดียวแทนทั้งคู่ */
@@ -580,7 +582,9 @@ html[data-theme="dark"] .viz { --s1: #3987e5; --s2: #d95926; --gridline: rgba(25
     if (ev.target.closest('#tg-table')) { S.table = !S.table; render(); return; }
     /* [V.1.6.31 · A12] ล้างตัวกรองทุกช่องกลับ "ทุก…" แล้วโหลดใหม่รอบเดียว */
     if (ev.target.closest('#f-clear')) {
-      ['f-school', 'f-grade', 'f-year', 'f-room', 'f-game'].forEach((id) => { $(id).value = ''; });
+      ['f-school', 'f-grade', 'f-year', 'f-room'].forEach((id) => { $(id).value = ''; });
+      /* [V.1.6.49 · ข2-ง] เกมไม่มีค่า "ทุกเกม" แล้ว — ล้างตัวกรอง = กลับไปเกมแรกของรายการ */
+      if ($('f-game').options.length) $('f-game').selectedIndex = 0;
       narrowRooms();
       load();
     }
@@ -593,7 +597,12 @@ html[data-theme="dark"] .viz { --s1: #3987e5; --s2: #d95926; --gridline: rgba(25
       fill('f-school', f.schools, (x) => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>');
       fill('f-grade', f.grades, (x) => '<option value="' + esc(x) + '">' + esc(x) + '</option>');
       fill('f-year', f.years, (x) => '<option value="' + esc(x) + '">' + esc(x) + '</option>');
-      fill('f-game', f.games, (x) => '<option value="' + esc(x.code) + '">' + esc(x.name) + '</option>');
+      /* [V.1.6.49 · ข2-ง ทาง 2] ไม่มีตัวเลือก "ทุกเกม" — เติมเฉพาะเกม แล้วเลือกเกมแรกให้ (ค่าเฉลี่ยและการกระจายเป็นของเกมเดียวเสมอ)
+         รายการว่าง (ยังไม่มีเกมใดมีผล) = ตัวเลือกเดียวที่บอกสถานะ ค่าว่าง ⇒ ฐานตอบขอบเขตว่างตามเดิม ไม่เดาเกมให้ */
+      $('f-game').innerHTML = (f.games || []).length
+        ? f.games.map((x) => '<option value="' + esc(x.code) + '">' + esc(x.name) + '</option>').join('')
+        : '<option value="">ยังไม่มีเกมที่มีผล</option>';
+      $('f-game').selectedIndex = 0;
       narrowRooms(); /* [V.1.6.35] เติมรายการห้องรอบแรก (ฐานเก่าที่ยังไม่มีคีย์ rooms → รายการว่าง = ตัวกรองเฉย ๆ ไม่พัง) */
     } catch (e) {
       $('content').innerHTML = '';

@@ -132,6 +132,19 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
      คู่กับตัวกรองห้อง เพราะคำถามจริงของครูคือ "ห้องนี้ เกมนี้ ไปถึงไหนแล้ว"
      ไม่ใช่ "ทุกห้องรวมทุกเกม" ซึ่งเป็นตัวเลขที่เอาไปทำอะไรต่อไม่ได้เมื่อสอนหลายห้องหลายเกม */
   let GAME = '';
+  /* ══ [V.1.6.49 · มติครู 29 พ.ย. ข2-ช ทาง 1] หน้าห้องแบ่งเป็นแท็บหลัก 3 อัน ══
+     RTAB อ่านจาก hash เท่านั้น (#/room/<id> = คะแนน · /roster = รายชื่อ · /set = ตั้งค่าห้อง)
+     ⇒ บันทึก/ลบ/เพิ่มนักเรียนแล้ว route() วาดแท็บเดิมให้เอง ไม่เด้งกลับแท็บคะแนน
+     TAB เดิม (ach/comp/cmp/cert/research) กลายเป็น "มุมมอง" ชั้นที่สองในแท็บคะแนน — ของเดิมอยู่ครบ */
+  let RTAB = 'score';
+  /* ครูกดชิป "ทุกเกม" เอง — ถ้ายังไม่เคยกด หน้าห้องเลือกเกมแรกให้ก่อน
+     (มติ ข2-1: เปิดห้องมาเจอแถบสรุป + ตารางรายคนของเกม ไม่ใช่ตารางข้ามเกม) */
+  let ALLG = false;
+  /* การเรียงตารางคะแนนรายคน: k = no | name | score | pct | prog · d = 1 น้อย→มาก · -1 มาก→น้อย */
+  let SORT = { k: 'no', d: 1 };
+  /* [มติ ข2-ก ทาง 3] ไฟล์ส่งออก: ค่าเริ่มต้นมีเลขที่อย่างเดียว — ใส่ชื่อ-นามสกุลเมื่อครูติ๊กเองเท่านั้น */
+  let EX_NAMES = false;
+  let EX_OPEN = false;
 
   function showErr(m) { const b = $('err'); b.textContent = m; b.classList.add('on'); }
   function clearErr() { $('err').classList.remove('on'); }
@@ -583,6 +596,10 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
       .then((r) => (r || []).length).catch(() => 0);
     /* [V.1.6.46] มุมมองคู่ก่อน→หลัง (ขอครูรัน_106) — ถามฐานตรง ๆ ว่ามีหรือยัง ด้วยเหตุผลเดียวกับ has43 (soft() แยก "ไม่มี view" กับ "ไม่มีข้อมูล" ไม่ได้) */
     const has106 = await G.get('/rest/v1/v_student_boss_pair?select=student_id&limit=1').then(() => true).catch(() => false);
+    /* [V.1.6.49] ทะเบียนเกมบอกว่าเกมไหน "ประกาศวัดสมรรถนะกี่ด้าน" — ใช้ติดป้ายบนชิปเกม และไม่แสดงมุมมองสมรรถนะ
+       ของเกมที่เก็บคะแนนอย่างเดียว · อ่านจากมุมมองแคตตาล็อกสาธารณะตัวเดียวกับหน้าแรก (ไม่ hard-code รายเกม)
+       อ่านไม่ได้ = ไม่รู้ ⇒ ไม่ซ่อนมุมมองใด (ทางที่ปลอดภัย — ของเดิมอยู่ครบ) */
+    S.catalog = await soft('/rest/v1/v_game_catalog?select=code,competency_codes');
 
     /* ตัดห้องผู้เล่นทั่วไปทิ้งตั้งแต่ประตูเข้า — จุดเดียวจบ ทุกอย่างที่อ่าน S.rooms จึงสะอาดตามไปหมด
        (ตัวกรองห้อง · รายการห้อง · หน้าห้อง · ยอดรวม · และ id ที่ใช้ดึงนักเรียนระลอกถัดไป) */
@@ -716,11 +733,12 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     if (h.indexOf('#/browse') === 0) { $('crumb').classList.add('hidden'); return renderBrowse(); }
     /* #/standards ย้ายไปหน้า standards.html (เปิดดูได้โดยไม่ต้องล็อกอิน) — ลิงก์เก่าพาไปที่นั่น */
     if (h.indexOf('#/standards') === 0) { location.replace('standards.html'); return; }
-    const mRoom = h.match(/^#\/room\/([0-9a-f-]+)/i);
+    /* [V.1.6.49] ส่วนท้าย /roster · /set = แท็บหลักของหน้าห้อง · ไม่มี = แท็บคะแนน */
+    const mRoom = h.match(/^#\/room\/([0-9a-f-]+)(?:\/(roster|set))?/i);
     const mStu = h.match(/^#\/student\/([0-9a-f-]+)/i);
     $('crumb').classList.toggle('hidden', !(mRoom || mStu));
     if (mStu) return renderStudent(mStu[1]);
-    if (mRoom) return renderRoom(mRoom[1]);
+    if (mRoom) { RTAB = mRoom[2] ? mRoom[2].toLowerCase() : 'score'; return renderRoom(mRoom[1]); }
     renderHome();
   }
   window.addEventListener('hashchange', route);
@@ -734,13 +752,16 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     return '<div class="tile"><div class="label">' + label + '</div><div class="value">' + value
       + (unit ? '<span class="unit">' + unit + '</span>' : '') + '</div></div>';
   }
-  function tabs() {
+  function tabs(hide) {
     /* [V.1.6.31 · A6] roving tabindex ตาม WAI tablist — แท็บที่เลือกอยู่ tab ได้ (0)
        ที่เหลือ -1 แล้วเลื่อนด้วยลูกศรซ้าย/ขวา (ตัวจัดการ keydown อยู่ท้ายไฟล์)
        มาตรฐานเดียวกับ grouptabs หน้าสาธารณะ — เดิมสองหน้าใช้ aria คนละชุด */
-    const tb = (k, label) => '<button class="tab" role="tab" data-tab="' + k + '"'
-      + ' aria-selected="' + (TAB === k) + '" tabindex="' + (TAB === k ? 0 : -1) + '">' + label + '</button>';
-    return '<div class="tabs" role="tablist">'
+    /* [V.1.6.49] แถวนี้เป็น "มุมมอง" ชั้นที่สองของแท็บคะแนน (คลาส tabs-sub) — ปุ่มและ data-tab เดิมทุกตัว
+       hide = มุมมองที่ไม่แสดงสำหรับเกมที่เลือก (เกมที่เก็บคะแนนอย่างเดียว ไม่มีมุมมองสมรรถนะ — มติ ข2-2) */
+    const off = hide || [];
+    const tb = (k, label) => (off.indexOf(k) >= 0 ? '' : '<button class="tab" role="tab" data-tab="' + k + '"'
+      + ' aria-selected="' + (TAB === k) + '" tabindex="' + (TAB === k ? 0 : -1) + '">' + label + '</button>');
+    return '<div class="tabs tabs-sub" role="tablist" aria-label="มุมมองของแท็บคะแนน">'
       + tb('ach', 'ผลสัมฤทธิ์ (คะแนนเก็บ)')
       + tb('comp', 'สมรรถนะหลัก')
       /* [V.1.6.22 · ครูสั่ง] แท็บเทียบเกณฑ์ — ยกมาจาก Dashboard ภาค 2 ตามที่ครูขอ */
@@ -794,7 +815,8 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     const jump = !!cid && TAB === 'research';
     const rooms = (!cid || jump) && S.rooms.length >= 2;
     const glist = gamesInScope(cid || ROOM || null);
-    const games = glist.length >= 2;
+    /* [V.1.6.49] หน้าห้องเลือกเกมด้วยชิป (gameChips) แล้ว — ช่อง "เฉพาะเกม" เหลือเฉพาะหน้ารวม */
+    const games = !cid && glist.length >= 2;
     if (!rooms && !games) return '';
 
     let html = '<div class="card pickbar">';
@@ -843,7 +865,8 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
       ROOM = rp.value; GAME = ''; redraw();
     };
     const gp = $('game-pick');
-    if (gp) gp.onchange = function () { GAME = gp.value; redraw(); };
+    /* [V.1.6.49] เลือก "ทุกเกม" ที่หน้ารวมเอง = หน้าห้องก็เปิดเป็น "ทุกเกม" ตาม (ไม่ตั้งเกมแรกให้) */
+    if (gp) gp.onchange = function () { GAME = gp.value; ALLG = (gp.value === ''); redraw(); };
     /* [V.1.6.31 · A11] live region ถาวรนอกโซนวาด — อัปเดต textContent เท่านั้น
        โปรแกรมอ่านหน้าจอจึงประกาศ "กำลังดู: …" ทุกครั้งที่ครูเปลี่ยนห้อง/เกมจริง */
     const st = $('pick-status');
@@ -2103,7 +2126,8 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
 
     html += '<h2 class="section-title">ห้องเรียนของฉัน <span class="sub">' + rooms.length + ' ห้อง</span></h2>';
     html += rooms.length
-      ? '<div class="roomlist">' + rooms.map(roomManageCard).join('') + '</div>'
+      /* ⚠️ ห้ามส่ง roomManageCard ให้ map ตรง ๆ — map ส่งเลขลำดับมาเป็นอาร์กิวเมนต์ที่สอง (inRoom) */
+      ? '<div class="roomlist">' + rooms.map((r) => roomManageCard(r, false)).join('') + '</div>'
       : '<div class="card muted">ยังไม่มีห้องเรียน — สร้างห้องแรกด้านบน</div>';
 
     $('content').innerHTML = html;
@@ -2112,7 +2136,8 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     bindRoomActions();
   }
 
-  function roomManageCard(r) {
+  /* inRoom = วาดในแท็บ "ตั้งค่าห้อง" ของห้องนั้นเอง (V.1.6.49) — ไม่ต้องมีปุ่ม "ดูผล / รายชื่อ →" ที่พากลับเข้าห้องเดิม */
+  function roomManageCard(r, inRoom) {
     const stu = studentsOf(r.id);
     const off = stu.filter((x) => x.is_active === false).length;
     return '<div class="roomrow" data-room="' + r.id + '">'
@@ -2129,7 +2154,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
          เรียงตามความถี่ที่ใช้จริง: ดูผล → แชร์ให้เด็ก → แก้ไข → ส่งออก → ปิด → ลบ
          ปุ่มลบอยู่ท้ายสุดเสมอ ไม่ให้อยู่ติดปุ่มที่กดบ่อย */
       + '<div class="rr-act">'
-      +   '<a class="btn btn-sm btn-primary" href="#/room/' + r.id + '">ดูผล / รายชื่อ →</a>'
+      +   (inRoom ? '' : '<a class="btn btn-sm btn-primary" href="#/room/' + r.id + '">ดูผล / รายชื่อ →</a>')
       +   '<button class="btn btn-sm" data-share="' + r.id + '">🔗 แชร์ลิงก์</button>'
       +   '<button class="btn btn-sm" data-edit-room="' + r.id + '">✏️ แก้ไข</button>'
       +   '<button class="btn btn-sm" data-csv="' + r.id + '">⬇ CSV รายชื่อ</button>'
@@ -2579,8 +2604,11 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     document.body.appendChild(a); a.click();
     setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 4000);
   }
-  const stuCols = (s) => [s.student_number || '', s.first_name || '', s.last_name || ''];
-  const STU_HEAD = ['เลขที่', 'ชื่อ', 'นามสกุล'];
+  /* [V.1.6.49 · มติครู 29 พ.ย. ข2-ก ทาง 3] คอลัมน์ระบุตัวนักเรียนในไฟล์ส่งออกทั้ง 5 หมวด
+     ค่าเริ่มต้น = เลขที่อย่างเดียว · มีชื่อ-นามสกุลเมื่อครูติ๊ก "ใส่ชื่อ-นามสกุลในไฟล์ด้วย" ในกล่องส่งออกเท่านั้น
+     ⚠️ หัวกับเนื้อต้องอ่านธงตัวเดียวกัน (EX_NAMES) — ถ้าแยกกัน คอลัมน์จะเลื่อนผิดช่องทั้งไฟล์โดยไม่มี error */
+  const stuCols = (s) => (EX_NAMES ? [s.student_number || '', s.first_name || '', s.last_name || ''] : [s.student_number || '']);
+  const stuHead = () => (EX_NAMES ? ['เลขที่', 'ชื่อ', 'นามสกุล'] : ['เลขที่']);
   /* วันเวลาแบบที่ Excel ไทยอ่านออกและ sort ได้ */
   const xTime = (v) => (v ? String(v).replace('T', ' ').slice(0, 16) : '');
 
@@ -2589,14 +2617,15 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
       const body = [];
       studentsOf(cid).forEach((s) => enabledGames(cid).forEach((g) => {
         const a = achOf(s.id, g.id); if (!a) return;
-        const b = a.percent != null ? achBandOf(a.percent) : null;
         /* [V.1.6.36 · ใบ HUB ข้อ 4] ไฟล์ที่ครูเอาไปคิดต่อต้องพกตัวหารไปด้วย —
            % ลอย ๆ จากสองยุคปนกันจะถูกเฉลี่ยรวมใน Excel โดยไม่มีใครเตือน */
+        /* [V.1.6.49 · มติครู ข2-3 "แสดงตามที่เกมส่ง" · P-CODE-17] ช่องระดับ = ป้ายที่เกมส่งมาตรงตัว
+           เดิมเป็น "ช่วงคะแนน" ที่เว็บกลางจัดเอง (80/70/60/50) · เกมไม่ส่งป้าย = ช่องว่าง ไม่เติมแทนเกม */
         body.push(stuCols(s).concat([g.name, a.percent != null ? Math.round(a.percent) : '',
           a.score != null ? a.score : '', a.max_score != null ? a.max_score : '',
-          b ? b.name : '', a.criteria_note || '', a.is_legacy ? 'ข้อมูลชุดเก่า' : '', xTime(a.computed_at)]));
+          a.grade_label || '', a.criteria_note || '', a.is_legacy ? 'ข้อมูลชุดเก่า' : '', xTime(a.computed_at)]));
       }));
-      return { head: STU_HEAD.concat(['เกม', 'คะแนน (%)', 'คะแนนดิบ', 'คะแนนเต็ม', 'ช่วงคะแนน', 'เกณฑ์ที่เกมใช้', 'หมายเหตุ', 'คำนวณเมื่อ']), body };
+      return { head: stuHead().concat(['เกม', 'คะแนน (%)', 'คะแนนดิบ', 'คะแนนเต็ม', 'ระดับ (ตามที่เกมส่ง)', 'เกณฑ์ที่เกมใช้', 'หมายเหตุ', 'คำนวณเมื่อ']), body };
     } },
     comp: { th: 'สมรรถนะหลัก', make(cid) {
       const body = [];
@@ -2609,7 +2638,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
             c.crt != null ? Math.round(c.crt) : '', c.prb != null ? Math.round(c.prb) : '',
             c.research_eligible ? 'เข้าเกณฑ์วิจัย' : '', c.game_version || '']));
         }));
-      return { head: STU_HEAD.concat(['เกม', 'คะแนนรวม (%)', 'ระดับ', 'ชื่อระดับ',
+      return { head: stuHead().concat(['เกม', 'คะแนนรวม (%)', 'ระดับ', 'ชื่อระดับ',
         'คิดวิเคราะห์ (CTC)', 'คิดเป็นระบบ (STM)', 'คิดสร้างสรรค์ (CRT)', 'แก้ปัญหา (PRB)',
         'สถานะวิจัย', 'รุ่นเกม']), body };
     } },
@@ -2620,7 +2649,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
         body.push(stuCols(s).concat([g ? g.name : '', p.progress_percent != null ? Math.round(p.progress_percent) : '',
           p.best_score != null ? p.best_score : '', p.attempts_count || 0, xTime(p.last_played_at)]));
       }));
-      return { head: STU_HEAD.concat(['เกม', 'ความคืบหน้า (%)', 'คะแนนดีที่สุด', 'จำนวนครั้งที่เล่น', 'เล่นล่าสุด']), body };
+      return { head: stuHead().concat(['เกม', 'ความคืบหน้า (%)', 'คะแนนดีที่สุด', 'จำนวนครั้งที่เล่น', 'เล่นล่าสุด']), body };
     } },
     stage: { th: 'รายด่าน', async make(cid) {
       /* คะแนนรายด่านไม่ได้อยู่ในของที่หน้าโหลดไว้ — ดึงสดเฉพาะตอนกด (เฉพาะเด็กห้องนี้ kind=progress) */
@@ -2642,7 +2671,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
         body.push(stuCols(s).concat([g ? g.name : '', stage || '–',
           b.score != null ? b.score : '', b.n, xTime(b.last)]));
       }));
-      return { head: STU_HEAD.concat(['เกม', 'ด่าน', 'คะแนนดีที่สุด', 'จำนวนครั้ง', 'เล่นล่าสุด']), body };
+      return { head: stuHead().concat(['เกม', 'ด่าน', 'คะแนนดีที่สุด', 'จำนวนครั้ง', 'เล่นล่าสุด']), body };
     } },
     dims: { th: 'สมรรถนะรายด้าน', make(cid) {
       const evTh = { scored: 'เกมวัดจากการเล่น', observed: 'สังเกต/ประกอบ', self_report: 'ประเมินตนเอง' };
@@ -2657,19 +2686,36 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
             evTh[d.evidence] || d.evidence || '', d.decided_by === 'teacher' ? 'ครู' : 'เกม',
             d.criteria_note || '']));
         }));
-      return { head: STU_HEAD.concat(['ด้านสมรรถนะ', 'เกม', 'คะแนน', 'ระดับ', 'ชื่อระดับ',
+      return { head: stuHead().concat(['ด้านสมรรถนะ', 'เกม', 'คะแนน', 'ระดับ', 'ชื่อระดับ',
         'ที่มาหลักฐาน', 'ผู้ตัดสิน', 'หมายเหตุเกณฑ์']), body };
     } },
   };
+  /* [V.1.6.49 · มติครู ข2-ก ทาง 3] กล่องส่งออก/พิมพ์ — ซ่อนไว้จนครูกด "⬇ ส่งออก / 🖨 พิมพ์" (ไม่กินที่หน้าคะแนน)
+     ช่องติ๊ก "ใส่ชื่อ-นามสกุลด้วย" ค่าเริ่มต้น = ไม่ติ๊ก ⇒ ไฟล์และงานพิมพ์มีเลขที่อย่างเดียว · ติ๊กแล้วมีผลกับทั้งไฟล์และงานพิมพ์
+     ไฟล์สร้างในเบราว์เซอร์ของครู (csvDl) ไม่ส่งไปที่ใด · ชื่อไฟล์ = GamePlearn-<ห้องแบบอักษรอังกฤษ>-<หมวด> ไม่มีชื่อนักเรียน */
   function exportBar(cid) {
     const btn = (k) => '<button class="btn btn-sm" data-export-room="' + cid + '|' + k + '">'
       + '⬇ ' + ROOM_EXPORTS[k].th + '</button>';
-    return '<div class="card" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
-      + '<b class="small">ส่งออกข้อมูลห้อง (CSV เปิดใน Excel ได้เลย):</b>'
+    return '<div class="card exbox" id="ex-box"' + (EX_OPEN ? '' : ' hidden') + '>'
+      + '<b>ส่งออกหรือพิมพ์ข้อมูลห้องนี้</b>'
+      + '<div class="muted small">ไฟล์สร้างในเครื่องของครู ไม่ถูกส่งไปที่อื่น · ชื่อไฟล์ไม่มีชื่อนักเรียน</div>'
+      + '<label class="exnames"><input type="checkbox" id="ex-names"' + (EX_NAMES ? ' checked' : '') + '>'
+      +   ' ใส่ชื่อ-นามสกุลด้วย <span class="muted small">(ไม่ติ๊ก = มีเลขที่อย่างเดียว · ใช้กับทั้งไฟล์และงานพิมพ์)</span></label>'
+      + '<div class="exbtns"><b class="small">ไฟล์ CSV (เปิดใน Excel ได้เลย):</b>'
       + ['ach', 'comp', 'total', 'stage', 'dims'].map(btn).join('')
       + '<button class="btn btn-sm btn-primary" data-export-room="' + cid + '|all">⬇ ทั้งชุด 5 ไฟล์</button>'
+      + (TAB === 'ach' ? '<button type="button" class="btn btn-sm" id="sc-print">🖨 พิมพ์ตารางคะแนน</button>' : '') + '</div>'
       + '<span class="muted small">หมวดละไฟล์ หัวคอลัมน์ภาษาไทย — แยกไฟล์เพื่อให้ sort/filter ใน Excel ไม่พัง</span>'
       + '</div>';
+  }
+  /* พิมพ์ตารางคะแนน — ใช้หน้าพิมพ์ของเบราว์เซอร์ (gp.css @media print ซ่อนเปลือกเว็บอยู่แล้ว)
+     ไม่ติ๊ก "ใส่ชื่อ-นามสกุลด้วย" ⇒ ใส่คลาสที่ซ่อนคอลัมน์ชื่อ (.nm) เฉพาะตอนพิมพ์ แล้วถอดออกเมื่อพิมพ์เสร็จ */
+  function printScores() {
+    const b = document.body;
+    b.classList.toggle('pr-nonames', !EX_NAMES);
+    const done = () => { b.classList.remove('pr-nonames'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    try { window.print(); } catch (e) { done(); }
   }
   async function exportRoom(cid, kind) {
     const r = roomById(cid); if (!r) return;
@@ -2708,7 +2754,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
         try {
           await G.api('/rest/v1/classrooms?id=eq.' + id, { method: 'PATCH',
             body: JSON.stringify({ is_active: r.is_active === false }) });
-          await loadAll(); renderRooms();
+          await loadAll(); afterRoomChange(false);
         } catch (e) { showErr('เปลี่ยนสถานะห้องไม่สำเร็จ: ' + e.message); b.disabled = false; }
       };
     });
@@ -2808,7 +2854,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
       const kids = (res && res.students) || 0;
       await loadAll();
       if (ROOM === id) ROOM = '';       /* ตัวกรองยังชี้ห้องที่ลบไปแล้ว = หน้ารวมจะว่างทั้งหน้า */
-      renderRooms();
+      afterRoomChange(true);
       showOk('🗑 ลบห้อง <b>' + G.esc(nm) + '</b> แล้ว'
         + (kids ? ' พร้อมนักเรียน ' + kids + ' คน' : '')
         + ' · ผู้ดูแลยังเปิดดูสำเนาก่อนลบได้ใน <code>deletion_log</code>');
@@ -2823,8 +2869,20 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
       await G.api('/rest/v1/classrooms?id=eq.' + id, { method: 'PATCH',
         body: JSON.stringify({ name: roomName(v.grade, v.room_no), grade: v.grade, room_no: v.room_no,
           school_id: school, academic_year: v.academic_year, listed: v.listed }) });
-      await loadAll(); renderRooms();
+      await loadAll(); afterRoomChange(false);
     } catch (e) { showErr('บันทึกห้องไม่สำเร็จ: ' + e.message); }
+  }
+  /* [V.1.6.49] ปุ่มจัดการห้อง (แก้ไข · ปิด/เปิด · ลบ) ถูกใช้สองที่: หน้ารายการห้อง และแท็บ "ตั้งค่าห้อง" ของหน้าห้อง
+     ทำเสร็จแล้วต้องวาดหน้าที่ครูอยู่ ไม่ใช่เด้งไปหน้ารายการห้องเสมอ · ลบห้องจากในห้อง = ห้องไม่มีแล้ว ⇒ กลับหน้ารายการห้อง
+     ใช้ replaceState (ไม่ยิง hashchange) แล้ว route() เอง เพื่อให้ข้อความแจ้งผลที่ตามมาไม่ถูกล้าง */
+  function afterRoomChange(deleted) {
+    const inRoom = /^#\/room\//.test(location.hash || '');
+    if (inRoom && deleted) {
+      try { history.replaceState(null, '', '#/rooms'); } catch (e) { location.hash = '#/rooms'; return; }
+      route(); return;
+    }
+    if (inRoom) { route(); return; }
+    renderRooms();
   }
 
   /* ใบแจกโค้ด — เปิดหน้าต่างพิมพ์ ไม่ใช้ไฟล์ใหม่ · ครูแจกนักเรียน/ผู้ปกครองได้ทันที */
@@ -3009,140 +3067,410 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
   }
 
   /* ===================== หน้าห้องเรียน ===================== */
-  function renderRoom(cid) {
-    const r = roomById(cid);
-    /* roomById อ่านจาก S.rooms ซึ่งกรองห้องผู้เล่นทั่วไปออกแล้ว — ลิงก์ตรงเข้าห้องนั้นจึงเด้งกลับหน้ารวม */
-    if (!r) { location.hash = '#/'; return; }
-    if (GAME && !gamesInScope(cid).some((g) => g.id === GAME)) GAME = '';
-    const stu = studentsOf(cid);
-    const allGames = enabledGames(cid);
-    const games = GAME ? allGames.filter((g) => g.id === GAME) : allGames;
-    const sums = S.summary.filter((x) => x.classroom_id === cid && rowGameOk(x));
+  /* ══ [V.1.6.49 · มติครู 29 พ.ย. 2569 — 13 ข้อ "ตามที่ Code แนะนำ"] จัดหน้าห้องใหม่ ══════════
+     เดิม: หน้ายาวหน้าเดียว ~5 จอ · ตารางบนสุดมีแต่ร้อยละ · ตารางคะแนนเต็มอยู่ลึก 2.4 จอ · รายชื่ออยู่ลึก 3.4 จอ
+     ใหม่: แท็บหลัก 3 อัน (คะแนน · รายชื่อ · ตั้งค่าห้อง) · แท็บคะแนน = ชิปเกม → แถบสรุป → ตารางรายคน
+     หลักที่คงไว้ทุกข้อ: เว็บกลางไม่คิดคะแนนเอง · ไม่บวก/ไม่เฉลี่ยข้ามเกม · ไม่มีข้อมูล = "–" ไม่ใช่ 0
+       · สองภาคแยกกันด้วย game_id ของแถวผล (ไม่จับกลุ่มด้วยรหัสที่เกมส่ง) · ระดับแสดงตามป้ายที่เกมส่ง
+     ตัววาดเดิมของ เทียบเกณฑ์ · เกียรติบัตร · ข้อมูลวิจัย · สมรรถนะ ไม่ถูกแก้เนื้อ — ย้ายที่อยู่อย่างเดียว */
 
-    let html = '<h2 style="margin:0 0 2px;font-size:20px">🏫 ' + G.esc(r.name)
-      + ' <span class="muted" style="font-size:14px;font-weight:400">โค้ดเข้าห้อง <span class="joinkey" style="font-size:15px">' + G.esc(r.join_key) + '</span></span></h2>'
-      + '<div class="muted small">นักเรียน ' + stu.length + ' คน · เกมที่เปิดใช้ ' + allGames.length + ' เกม</div>'
-      /* [V.1.6.9] แถบ 'อัปเดตผลจากเกม' — ครูสั่งจากที่นี่ได้ ไม่ต้องเข้าเกมเอง
-         ตัวโมดูลคือ GameRefresh ด้านบน · เกมต้องเป็นรุ่นที่มีบล็อก R22-P2 ขึ้นไป */
-      + '<div class="card" id="gr-bar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0">'
-      +   '<div style="flex:1;min-width:220px"><b>ผลจากเกม</b>'
-      +     '<div class="muted small" id="gr-msg">ระบบจะพยายามอัปเดตผลจากเกมให้เมื่อมีการเล่นใหม่ — ถ้าตัวเลขไม่ขยับ กดปุ่มนี้ หรือเปิดหน้าห้องเรียนในเกมหนึ่งครั้ง</div></div>'
-      +   '<button class="btn btn-sm btn-primary" id="gr-go">🔄 อัปเดตผลจากเกม</button>'
-      + '</div>'
-      + pickerBar(cid)
-      /* [V.1.6.22 · ครูสั่ง] ตารางรวมอยู่**เหนือแท็บ** โดยตั้งใจ
-         ครูเปิดหน้าห้องมาเพื่อดูว่า "ห้องนี้เป็นยังไง" — ภาพรวมทั้งห้องคือคำตอบแรก
-         แท็บด้านล่างไว้เจาะลึกทีหลัง · ถ้าเอาไปซ่อนในแท็บ ครูต้องกดก่อนถึงจะเห็น
-         สิ่งที่สำคัญที่สุด ซึ่งกลับหัวลำดับความสำคัญ */
-      + '<h2 class="section-title">ภาพรวมรายคน '
-      +   '<span class="sub">ผลสัมฤทธิ์และสมรรถนะในตารางเดียว — แตะแถวเพื่อดูรายละเอียด</span></h2>'
-      + '<div class="card table-scroll">' + unifiedTable(cid) + '</div>'
-      + tabs();
+  /* ทะเบียนประกาศว่าเกมนี้วัดสมรรถนะกี่ด้าน — null = ไม่รู้ (อ่านแคตตาล็อกไม่ได้ หรือเกมไม่อยู่ในแคตตาล็อก) */
+  function compCountOf(g) {
+    const c = (S.catalog || []).find((x) => x.code === g.code);
+    if (!c || !Array.isArray(c.competency_codes)) return null;
+    return c.competency_codes.length;
+  }
+  /* เกมนี้มีมุมมองสมรรถนะไหม: ทะเบียนประกาศ ≥ 1 ด้าน หรือมีแถวสมรรถนะของเกมนี้อยู่ในมือ
+     ไม่รู้ = ถือว่ามี — ไม่ซ่อนของเดิมเพราะอ่านทะเบียนไม่ได้ */
+  function gameHasComp(g) {
+    const n = compCountOf(g);
+    if (n == null || n > 0) return true;
+    return (S.compDims || []).some((r) => (r.game_id != null ? r.game_id === g.id : r.game_name === g.name));
+  }
+  /* เกมนี้ส่งป้ายระดับไหม — ดูจากใบผลของทุกห้องของครูที่โหลดไว้ (ห้องเดียวอาจยังไม่มีใครถึงระดับแรก)
+     ไม่ส่งเลย ⇒ ไม่มีคอลัมน์ระดับ แสดงคะแนนและร้อยละเท่านั้น (เกมที่เก็บคะแนนอย่างเดียว) */
+  function gameHasLabels(gid) {
+    return (S.achieve || []).some((a) => a.game_id === gid && String(a.grade_label || '').trim() !== '');
+  }
+  /* [มติ ข2-จ ทาง 3] เกมเป็นผู้ส่งป้ายของทุกกลุ่ม รวมกลุ่มที่ยังไม่ถึงระดับแรก — ระหว่างรอเกมรุ่นที่ส่งมาเอง
+     เว็บกลางใช้ "คำกลาง" นี้กับใบผลที่ป้ายว่าง ⛔ ไม่เติมคำตัดสินแทนเกม (เดิมหน้าครูขึ้น "ยังไม่ถึงเกณฑ์" จากช่วงคะแนนของเว็บ) */
+  const NO_LABEL = 'ยังไม่มีป้ายระดับจากเกม';
+  const achPct = (a) => (!a ? null : (a.percent != null ? Number(a.percent)
+    : (a.score != null && a.max_score ? Number(a.score) / Number(a.max_score) * 100 : null)));
 
-    /* [V.1.6.19] แท็บการคิดขั้นสูงถูกตัดออกตามคำสั่งครู — ดูที่แท็บสมรรถนะแทน */
-    /* [V.1.6.29 · ครูสั่ง] แถบส่งออก 5 หมวด — โชว์ทุกแท็บของหน้าห้อง จะได้ไม่ต้องหา */
-    html += exportBar(cid);
+  /* [มติ ข2-ข ทาง 1] คู่คะแนนสอบ "ครั้งแรกที่บันทึกไว้ → ครั้งสุดท้ายที่บันทึกไว้" ของนักเรียน 1 คน ในเกม 1 เกม
+     แหล่งเดียวกับการ์ดในมุมมองวิจัย = view v_student_boss_pair (ขอครูรัน_106) — ยึด game_id ของแถว
+     ⛔ ไม่ใช่คู่ _boss_first → _boss ในใบผล (_boss = คะแนนที่ได้รับ: สอบซ่อมนับไม่เกิน 21 — [AUDIT] 29 พ.ย. 21:3x)
+     ⛔ ถ้อยคำบนจอใช้ชุดเดียวกับการ์ดวิจัยที่ตรึงไว้ 8 ก.ย. — ไม่ใช้คำที่สื่อว่าเป็นการสอบสองช่วงหรือการวัดความก้าวหน้า */
+  function pairOf(sid, gid) {
+    /* แถวของเกมภาค 2 ไม่ใช้ — กติกาเดียวกับการ์ดคู่ในมุมมองวิจัย (rsBossPairCard) · ยึด game_id ของแถว (เกณฑ์ ⑥) */
+    const r = (S.bossPair || []).find((x) => x.student_id === sid && x.game_id === gid
+      && !/-p2(-|$)/.test(String(x.game_code || '')));
+    if (!r || r.first_score == null || r.last_score == null) return null;
+    const f = Number(r.first_score), l = Number(r.last_score);
+    if (isNaN(f) || isNaN(l)) return null;
+    return { f: f, l: l, n: Number(r.n_exams) || 0 };
+  }
+  const PAIR_TIP = 'คะแนนสอบด่าน 8 ที่บันทึกไว้ครั้งแรกและครั้งสุดท้าย เรียงตามเวลาที่บันทึก · ข้อสอบชุดเดิม สอบซ้ำได้ ไม่มีฉบับคู่ขนาน'
+    + ' · ไม่ใช่การสอบสองครั้งที่ควบคุมเงื่อนไข · ตอบว่าไปถึงเกณฑ์หรือไม่และใช้กี่ครั้ง ไม่ใช่รู้มากขึ้นเท่าไร'
+    + ' · ไม่ใช่คะแนนที่ผู้เรียนได้รับ (คะแนนที่ได้รับนับสอบซ่อมไม่เกิน 21) · เว็บกลางแสดงสองตัวเลขตามที่บันทึก ไม่คำนวณส่วนต่าง';
 
-    if (TAB === 'cert') {
-      html += certSection(cid);
-    } else if (TAB === 'research') {
-      /* [V.1.6.34 · D2] แท็บข้อมูลวิจัยรายห้อง */
-      html += researchSection(cid);
-    } else if (TAB === 'cmp') {
-      /* [V.1.6.22 · ครูสั่ง] เทียบเกณฑ์ เกม/ครู/เพื่อน/ตนเอง */
-      html += '<h2 class="section-title">เทียบเกณฑ์ '
-        + '<span class="sub">เกม · ครู · เพื่อน · ตนเอง — ดูว่าสี่แหล่งเห็นตรงกันไหม</span></h2>'
-        /* [V.1.6.45 · ครูสั่ง ข้อ 2] บอกตรง ๆ ว่าเพื่อนประเมินด้านไหนได้บ้าง — ช่องว่างในด้านอื่นคือ "ยังไม่ได้ประเมิน" ไม่ใช่ศูนย์ */
-        + '<div class="card small cmp-peer-note" style="margin-bottom:8px">👥 <b>เพื่อน</b> = แบบประเมินเพื่อนในเกม (หน้า 0–4 → ระดับ 3–6) · '
-        + '<b>ทำงานเป็นทีม 3 ข้อ</b> มีทุกรุ่น · อีก 5 ด้าน ด้านละ 1 ข้อ เฉพาะเกมรุ่น V.7.80 ขึ้นไป ⇒ ช่อง – ของเพื่อนในด้านอื่น = เพื่อนยังไม่ได้ประเมินด้านนั้น ไม่ใช่ศูนย์ · '
-        + '🧑‍🏫 <b>ครู</b> ให้คะแนนได้เองที่ปุ่ม "🧑‍🏫 ประเมิน" ท้ายแถวนักเรียนในตารางรายชื่อ (บันทึกแล้วเกมคำนวณระดับใหม่ให้)</div>'
-        + '<div class="card table-scroll">' + compareTable(cid) + '</div>';
-    } else if (TAB === 'comp') {
-      html += comp6Section(cid) + comp6Table(cid) + compSection(cid);
-      html += '<h2 class="section-title">สมรรถนะรายคน</h2>'
-        + '<div class="card table-scroll">' + compTable(cid) + '</div>';
-      html += '<h2 class="section-title">มาตรฐานการเรียนรู้ของเกมที่เปิดใช้ในห้องนี้ '
-        + '<span class="sub">ใช้อ้างอิงในแผนการสอนได้</span></h2>'
-        + '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))">'
-        + (games.length ? games.map((g) => '<div class="std-slot" data-std-game="' + G.esc(g.code) + '"></div>').join('')
-                        : '<div class="card muted">ยังไม่ได้เปิดเกมให้ห้องนี้</div>')
-        + '</div>';
+  /* ลิงก์แท็บหลัก — เป็นลิงก์จริง (เปลี่ยน hash) ปุ่มย้อนกลับของเบราว์เซอร์จึงพากลับแท็บก่อนหน้าได้ */
+  function roomTabs(cid) {
+    const tb = (k, label) => '<a class="tab" data-rtab="' + k + '" href="#/room/' + cid + (k === 'score' ? '' : '/' + k) + '"'
+      + (RTAB === k ? ' aria-current="page"' : '') + '>' + label + '</a>';
+    return '<nav class="tabs rtabs" aria-label="ส่วนของหน้าห้อง">'
+      + tb('score', '📊 คะแนน') + tb('roster', '👥 รายชื่อ') + tb('set', '⚙️ ตั้งค่าห้อง') + '</nav>';
+  }
+
+  /* ชิปเลือกเกม — 1 ชิปต่อเกมในทะเบียนที่ห้องนี้เปิดใช้ (สองภาคของเกมกาญ = 2 ชิป · มติ ข2-ค ทาง 1) + "ทุกเกม" */
+  function gameChips(cid, games) {
+    if (!games.length) return '';
+    const chip = (id, name, tags, on) => '<button type="button" class="gchip" data-gchip="' + G.esc(id) + '" aria-pressed="' + on + '">'
+      + '<b>' + G.esc(name) + '</b>'
+      + (tags.length ? '<span class="m">' + tags.map((t) => '<span>' + G.esc(t) + '</span>').join('') + '</span>' : '') + '</button>';
+    return '<div class="gchips" role="group" aria-label="เลือกเกมที่จะดู">'
+      + games.map(function (g) {
+          const n = compCountOf(g);
+          const tags = ['คะแนน'];
+          if (n) tags.push('สมรรถนะ ' + n + ' ด้าน');
+          return chip(g.id, g.name, tags, GAME === g.id);
+        }).join('')
+      + (games.length >= 2 ? chip('', 'ทุกเกม', ['นักเรียน × เกม'], GAME === '') : '')
+      + '</div>';
+  }
+
+  const GR_HINT = 'ระบบจะพยายามอัปเดตผลจากเกมให้เมื่อมีการเล่นใหม่ — ถ้าตัวเลขไม่ขยับ กดปุ่มนี้ หรือเปิดหน้าห้องเรียนในเกมหนึ่งครั้ง';
+
+  /* แถบสรุปของเกมที่เลือก (มติ ข2-1) — ฐาน = นักเรียนที่ใช้งานอยู่ของห้อง (คนที่ครูปิดการใช้งานไม่นับ กติกาเดิม) */
+  function scoreStrip(cid, g, stu) {
+    const on = stu.filter(isOn);
+    const T = on.length;
+    let nHas = 0, nWait = 0;
+    const rows = [];
+    on.forEach(function (s) {
+      const a = achOf(s.id, g.id);
+      if (a) { nHas += 1; rows.push(a); }
+      else if (progOf(s.id).some((p) => p.game_id === g.id)) nWait += 1;
+    });
+    const nNone = T - nHas - nWait;
+    const w = (n) => (T ? (n / T * 100).toFixed(2) : '0');
+    /* [มติ ข2-ฉ ทาง 1] แถบเดียวบอกสามสถานะ — สองแหล่ง (ความคืบหน้า กับ ใบผลจากเกม) ให้เลขต่างกันได้จนกว่าเกมจะส่งใบผล */
+    const play = '<div class="tile" id="sc-play"><div class="label">การเล่นของห้องนี้ <span class="muted">(' + T + ' คน)</span></div>'
+      + '<div class="stbar" role="img" aria-label="มีผลคะแนนแล้ว ' + nHas + ' คน · เล่นแล้ว รอผลจากเกม ' + nWait + ' คน · ยังไม่เริ่ม ' + nNone + ' คน">'
+      +   '<i class="st-has" style="width:' + w(nHas) + '%"></i><i class="st-wait" style="width:' + w(nWait) + '%"></i></div>'
+      + '<div class="stkey"><span><i class="mk st-has"></i>มีผลคะแนนแล้ว <b>' + nHas + '</b></span>'
+      +   '<span><i class="mk st-wait"></i>เล่นแล้ว รอผลจากเกม <b>' + nWait + '</b></span>'
+      +   '<span><i class="mk st-none"></i>ยังไม่เริ่ม <b>' + nNone + '</b></span></div></div>';
+
+    /* ค่าเฉลี่ย: คะแนนดิบเฉลี่ยแสดงเฉพาะเมื่อทุกใบใช้คะแนนเต็มเดียวกัน — เต็มปนกัน (ใบเก่า/ใบใหม่) แสดงร้อยละอย่างเดียวพร้อมป้ายเตือนเดิม */
+    const wp = rows.filter((a) => achPct(a) != null);
+    const avgPct = wp.length ? wp.reduce((t, a) => t + achPct(a), 0) / wp.length : null;
+    const scales = achScalesOf(rows);
+    const ws = rows.filter((a) => a.score != null);
+    const avgScore = (scales.length === 1 && ws.length) ? ws.reduce((t, a) => t + Number(a.score), 0) / ws.length : null;
+    const mixed = achMixedGames(rows);
+    const avg = '<div class="tile" id="sc-avg"><div class="label">คะแนนเฉลี่ยของคนที่มีผลแล้ว'
+      + (wp.length ? ' <span class="muted">(' + wp.length + ' คน)</span>' : '') + '</div>'
+      + '<div class="value">' + (avgScore != null ? avgScore.toFixed(1)
+          + '<span class="unit">/ ' + G.fmt(scales[0]) + (avgPct != null ? ' · ' + avgPct.toFixed(1) + '%' : '') + '</span>'
+        : (avgPct != null ? avgPct.toFixed(1) + '<span class="unit">%</span>' : '–')) + '</div>'
+      + (mixed.length ? '<div class="note-warn" role="note">' + achScaleNote(mixed) + '</div>' : '') + '</div>';
+
+    /* [มติ ข2-3 · P-CODE-17] จำนวนคนแต่ละระดับ = นับตาม "ป้ายที่เกมส่ง" ไม่ใช่ช่วงคะแนนของเว็บ
+       ป้ายเป็นข้อความอิสระ เว็บกลางไม่รู้ลำดับสูง-ต่ำ ⇒ เรียงตามคะแนนเฉลี่ยของคนในป้ายนั้น (ไม่ตีความชื่อป้าย)
+       สี = ไล่ความเข้มของสีเดียว (ไม่ใช่เขียว→แดง) เพราะเว็บไม่ได้ตัดสินว่าป้ายไหนดี/ไม่ดี */
+    let lv;
+    if (!gameHasLabels(g.id)) {
+      lv = '<div class="tile" id="sc-lv"><div class="label">จำนวนคนแต่ละระดับ</div>'
+        + '<div class="muted small" style="margin-top:6px">เกมนี้ไม่ส่งป้ายระดับ — แสดงคะแนนและร้อยละเท่านั้น</div></div>';
+    } else if (!rows.length) {
+      lv = '<div class="tile" id="sc-lv"><div class="label">จำนวนคนแต่ละระดับ</div>'
+        + '<div class="muted small" style="margin-top:6px">ยังไม่มีผลคะแนนจากเกมในห้องนี้</div></div>';
     } else {
-      html += '<div class="tiles">' + (sums.length ? sums.map((x) =>
-        '<div class="tile"><div class="label">' + G.esc(x.game_name) + '</div>'
-        + '<div class="value">' + (x.avg_progress == null ? '–' : Math.round(x.avg_progress)) + '<span class="unit">% เฉลี่ย</span></div>'
-        + '<div class="muted small">เล่นแล้ว ' + x.students_played + '/' + stu.length + ' คน · คะแนนเฉลี่ย ' + G.fmt(x.avg_best_score) + '</div></div>'
-      ).join('') : '<div class="tile"><div class="label">ยังไม่มีข้อมูลการเล่น</div></div>') + '</div>';
-
-      html += pipeNote(achRows(cid).length > 0) + achSummaryCards(cid);
-      html += '<h2 class="section-title">ผลสัมฤทธิ์รายคน <span class="sub">แตะชื่อเพื่อดูรายละเอียด</span></h2>'
-        + '<div class="card table-scroll"><table class="gol"><thead><tr><th scope="col">เลขที่</th><th scope="col">ชื่อ</th>'
-        + games.map((g) => '<th scope="col">' + G.esc(g.name) + '</th>').join('')
-        /* ⭐ V.1.6.5 (Audit F3) — คอลัมน์ "คะแนนรวม" ที่บวกคะแนนดิบข้ามเกมถูกถอดออก
-           เหตุผล: คะแนนแต่ละเกมมาจากเครื่องมือวัดคนละชุด (เพดานคนละเลข เกณฑ์คนละแบบ)
-           การบวกเป็นเลขเดียวขัดกติกาของเว็บกลางเอง "ห้ามเปรียบเทียบคะแนนดิบต่างเกม"
-           และของเดิมหนักกว่านั้น: แถวที่ยังไม่มีใบรายงานถูกเติมด้วย best_score ของความคืบหน้า
-           = เลขสองมาตรวัดปนอยู่ในผลบวกเดียวโดยไม่มีป้ายบอก
-           แทนที่ด้วย "สถานะผลจากเกม" (ส่งครบกี่เกม) ซึ่งตอบคำถามเดิมของครู
-           ("คนไหนตามไม่ทัน") โดยไม่สร้างเลขที่ไม่มีความหมาย · ภาค 2 ใช้หลักเดียวกันบนจอของเขา */
-        + '<th scope="col" class="num">ผลจากเกม</th></tr></thead><tbody>';
-      stu.forEach((s) => {
-        const prows = progOf(s.id);
-        const dim = isOn(s) ? '' : ' style="opacity:.6"';
-        let acCount = 0, waiting = 0;
-        const cells = games.map((g) => {
-          const p = prows.find((x) => x.game_id === g.id);
-          const ac = achOf(s.id, g.id);
-          if (ac) acCount += 1;
-          else if (p) waiting += 1;      /* เล่นแล้วแต่ใบรายงานยังไม่มา */
-          if (ac) {
-            /* แถบต้องเป็น "สัดส่วนคะแนน" เรื่องเดียวกับตัวเลขข้างบน — เดิมวาดความคืบหน้า
-               (คนละเรื่องกัน) เลยดูเหมือนเลขกับแถบไม่ตรงกัน · ความคืบหน้าแยกไปอีกบรรทัดพร้อมป้าย */
-            const pc = ac.percent != null ? Number(ac.percent)
-              : (ac.score != null && ac.max_score ? ac.score / ac.max_score * 100 : null);
-            return '<td style="min-width:150px"' + (ac.criteria_note ? ' title="' + G.esc(ac.criteria_note) + '"' : '') + '>'
-              + '<div><b>' + G.fmt(ac.score) + '</b>'
-              + (ac.max_score != null ? '<span class="muted small">/' + G.fmt(ac.max_score) + '</span>' : '')
-              + (pc != null ? ' <span class="muted small">= ' + pc.toFixed(1) + '%</span>' : '')
-              + (ac.grade_label ? ' <span class="muted small">(' + G.esc(ac.grade_label) + ')</span>' : '')
-              + (ac.is_legacy ? ' <span class="muted small">เก่า</span>' : '') + '</div>'
-              + (pc != null ? meter(pc) : '')
-              + (ac.progress_percent != null
-                  ? '<div class="muted small">เล่นไปแล้ว ' + G.fmt(ac.progress_percent) + '% ของเนื้อหา</div>' : '')
-              + '</td>';
-          }
-          return '<td style="min-width:150px">' + (p ? meter(p.progress_percent)
-            + '<div class="muted small">คะแนน ' + G.fmt(p.best_score) + '</div>'
-            + '<div class="muted small">รอผลสรุปจากเกม</div>' : '<span class="muted small">ยังไม่เริ่ม</span>') + '</td>';
-        }).join('');
-        html += '<tr' + dim + '><td class="num">' + G.esc(s.student_number || '–') + '</td>'
-          + '<td><a href="#/student/' + s.id + '">' + G.esc((s.first_name || '') + ' ' + (s.last_name || '')) + '</a>'
-          + (s.character_name ? ' <span class="muted small">🎮 ' + G.esc(s.character_name) + '</span>' : '')
-          + offTag(s) + '</td>'
-          + cells
-          + '<td class="num"><b>' + acCount + '</b><span class="muted small">/' + games.length + ' เกม</span>'
-          +   (waiting ? '<div class="muted small">รอผลอีก ' + waiting + '</div>' : '')
-          + '</td></tr>';
-      });
-      html += '</tbody></table>'
-        + '<div class="form-hint">คะแนนของแต่ละเกมมาจาก<b>เครื่องมือวัดคนละชุด</b> '
-        + 'จึงแสดงแยกรายเกมและไม่นำมาบวกหรือเทียบข้ามเกม · '
-        + 'ดูผลละเอียดรายด้านของแต่ละคนได้จากชื่อนักเรียน</div>'
-        + '</div>';
-
-      html += rosterSection(cid, stu);
+      const by = {};
+      rows.forEach(function (a) { const k = String(a.grade_label || '').trim(); (by[k] = by[k] || []).push(a); });
+      const mean = function (k) {
+        const v = by[k].map(achPct).filter((x) => x != null);
+        return v.length ? v.reduce((x, y) => x + y, 0) / v.length : -1;
+      };
+      const keys = Object.keys(by).filter((k) => k !== '').sort((a, b) => (mean(b) - mean(a)) || a.localeCompare(b, 'th'));
+      if (by['']) keys.push('');
+      const RAMP = [100, 78, 58, 42, 28];
+      /* สีทึบตัวแรก = ทางถอยของเบราว์เซอร์ที่ยังไม่รู้จัก color-mix (ประกาศที่ไม่รู้จักถูกทิ้ง ตัวก่อนหน้ายังมีผล) */
+      const bg = (i, k) => (k === '' ? 'background:var(--baseline)'
+        : 'background:var(--accent-strong);background:color-mix(in srgb, var(--accent-strong) ' + RAMP[Math.min(i, RAMP.length - 1)] + '%, var(--surface))');
+      const nm = (k) => (k === '' ? NO_LABEL : k);
+      lv = '<div class="tile" id="sc-lv"><div class="label">จำนวนคนแต่ละระดับ <span class="muted">(ป้ายตามที่เกมส่ง)</span></div>'
+        + '<div class="stbar" role="img" aria-label="' + G.esc(keys.map((k) => nm(k) + ' ' + by[k].length + ' คน').join(' · ')) + '">'
+        +   keys.map((k, i) => '<i style="width:' + (by[k].length / rows.length * 100).toFixed(2) + '%;' + bg(i, k) + '"></i>').join('') + '</div>'
+        + '<div class="stkey">' + keys.map((k, i) => '<span data-lvkey="' + G.esc(k) + '"><i class="mk" style="' + bg(i, k) + '"></i>'
+            + G.esc(nm(k)) + ' <b>' + by[k].length + '</b></span>').join('') + '</div>'
+        + '<div class="muted small" style="margin-top:4px">เรียงตามคะแนนเฉลี่ยของแต่ละกลุ่ม</div></div>';
     }
 
-    /* สวิตช์เปิด/ปิดเกมของห้องนี้ — อยู่ท้ายหน้าห้องและอยู่ครบทุกแท็บ
-       ครูสั่งให้ย้ายมาไว้ "ในห้อง" ไม่ใช่ในรายการห้อง: ตอนไล่ดูรายการห้องเป็นเรื่องของการหาห้องให้เจอ
-       ส่วนการเลือกว่าห้องนี้เล่นเกมอะไร เป็นการตั้งค่าของห้องนั้น ๆ ซึ่งควรอยู่ในห้อง
-       วางท้ายสุดเพราะเป็นของที่ตั้งครั้งเดียวตอนเปิดเทอม ไม่ใช่ของที่ครูมาดูทุกวัน */
-    html += '<h2 class="section-title">เกมที่เปิดให้ห้องนี้ '
+    const t = (v) => { const d = Date.parse(v || ''); return isNaN(d) ? 0 : d; };
+    const last = Math.max(0, ...rows.map((a) => t(a.computed_at)));
+    const when = '<div class="tile" id="gr-bar"><div class="label">เกมคิดผลล่าสุด</div>'
+      + '<div id="sc-when" style="margin-top:2px">' + (last
+          ? G.esc(new Date(last).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })) + ' น.'
+          : '<span class="muted">ยังไม่มีผลจากเกม</span>') + '</div>'
+      + '<button class="btn btn-sm btn-primary" id="gr-go" style="margin-top:6px">🔄 อัปเดตผลจากเกม</button>'
+      + '<div class="muted small" id="gr-msg" style="margin-top:4px">' + GR_HINT + '</div></div>';
+    return '<div class="sumstrip">' + play + avg + lv + when + '</div>';
+  }
+
+  /* เรียงแถวของตารางคะแนน — คนที่ไม่มีข้อมูลในคอลัมน์ที่เรียง อยู่ท้ายเสมอทั้งสองทิศ (ไม่ถูกนับเป็น 0) */
+  function sortScoreRows(list) {
+    const k = SORT.k, d = SORT.d;
+    if (k === 'no') {
+      const out = list.slice().sort((a, b) => G.byStudentNo(a.s, b.s));
+      return d < 0 ? out.reverse() : out;
+    }
+    const val = (x) => (k === 'name' ? (((x.s.first_name || '') + ' ' + (x.s.last_name || '')).trim() || null)
+      : k === 'score' ? (x.a && x.a.score != null ? Number(x.a.score) : null)
+      : k === 'pct' ? x.pct
+      : k === 'prog' ? x.prog : null);
+    return list.slice().sort(function (a, b) {
+      const va = val(a), vb = val(b);
+      if (va == null && vb == null) return G.byStudentNo(a.s, b.s);
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      const c = (typeof va === 'string') ? va.localeCompare(vb, 'th') : (va - vb);
+      return c ? c * d : G.byStudentNo(a.s, b.s);
+    });
+  }
+
+  /* ตารางคะแนนรายคนของเกมที่เลือก (มติ ข2-1) — คะแนน/เต็ม · ร้อยละ · ระดับตามที่เกมส่ง · ความคืบหน้า · รายด่านกดกาง */
+  function scoreTable(cid, g, stu) {
+    if (!stu.length) return '<div class="card muted">ยังไม่มีนักเรียนในห้องนี้ — เพิ่มได้ที่แท็บ "รายชื่อ"</div>';
+    const hasLab = gameHasLabels(g.id);
+    /* [มติ ข2-ข ทาง 1] คอลัมน์คู่คะแนนสอบขึ้นเฉพาะเมื่อฐานมีมุมมองคู่ และห้องนี้มีแถวคู่ของเกมนี้อย่างน้อย 1 คน */
+    const hasPair = S.has106 !== false && stu.some((s) => pairOf(s.id, g.id));
+    const list = sortScoreRows(stu.map(function (s) {
+      const a = achOf(s.id, g.id);
+      const p = progOf(s.id).find((x) => x.game_id === g.id) || null;
+      const prog = (a && a.progress_percent != null) ? Number(a.progress_percent)
+        : (p && p.progress_percent != null ? Number(p.progress_percent) : null);
+      return { s: s, a: a, p: p, pct: achPct(a), prog: prog };
+    }));
+    const th = (k, label, cls) => '<th scope="col" class="sort' + (cls ? ' ' + cls : '') + '"'
+      + ' aria-sort="' + (SORT.k === k ? (SORT.d > 0 ? 'ascending' : 'descending') : 'none') + '">'
+      + '<button type="button" class="sortbtn" data-sort="' + k + '">' + label + '</button></th>';
+    const ncol = 6 + (hasLab ? 1 : 0) + (hasPair ? 1 : 0);
+    const head = '<thead><tr>' + th('no', 'เลขที่', 'num') + th('name', 'ชื่อ — นามสกุล', 'nm')
+      + th('score', 'คะแนน', 'num') + th('pct', 'ร้อยละ', 'num')
+      + (hasLab ? '<th scope="col">ระดับ <span class="muted">(เกมส่ง)</span></th>' : '')
+      + (hasPair ? '<th scope="col" title="' + G.esc(PAIR_TIP) + '">สอบด่าน 8: ครั้งแรก → ครั้งสุดท้าย <span class="muted">(ที่บันทึกไว้ · เต็ม ' + BOSS_FULL + ')</span></th>' : '')
+      + th('prog', 'ความคืบหน้า') + '<th scope="col"><span class="sr-only">รายด่าน</span></th></tr></thead>';
+    const dash = '<span class="muted small">–</span>';
+    const body = list.map(function (x) {
+      const s = x.s, a = x.a;
+      const nm = ((s.first_name || '') + ' ' + (s.last_name || '')).trim() || '–';
+      const dim = isOn(s) ? '' : ' style="opacity:.6"';
+      /* ไม่มีใบผล: บอกสถานะในช่องคะแนน — "เล่นแล้ว รอผลจากเกม" กับ "ยังไม่เริ่ม" เป็นคนละสถานะกัน (ไม่ใช่ 0 ทั้งคู่) */
+      const scoreCell = a
+        ? (a.score != null ? '<b>' + G.fmt(a.score) + '</b>'
+            + (a.max_score != null ? '<span class="muted small">/' + G.fmt(a.max_score) + '</span>' : '')
+            + (a.is_legacy ? ' <span class="muted small">เก่า</span>' : '') : dash)
+        : (x.p ? '<span class="glab none">เล่นแล้ว · รอผลจากเกม</span>' : '<span class="muted small">ยังไม่เริ่ม</span>');
+      const labTxt = a ? String(a.grade_label || '').trim() : '';
+      const labCell = !a ? dash : (labTxt ? '<span class="glab">' + G.esc(labTxt) + '</span>'
+        : '<span class="glab none">' + NO_LABEL + '</span>');
+      const pr = hasPair ? pairOf(s.id, g.id) : null;
+      const us = a ? unitRows(a.unit_scores, a.game_version) : '';
+      const hasDet = !!(us || (a && a.criteria_note));
+      return '<tr' + dim + ' data-scrow="' + s.id + '">'
+        + '<td class="num">' + G.esc(s.student_number || '–') + '</td>'
+        + '<td class="nm"><a href="#/student/' + s.id + '">' + G.esc(nm) + '</a>'
+        +   (s.character_name ? ' <span class="muted small">🎮 ' + G.esc(s.character_name) + '</span>' : '') + offTag(s) + '</td>'
+        + '<td class="num"' + (a && a.criteria_note ? ' title="' + G.esc(a.criteria_note) + '"' : '') + '>' + scoreCell + '</td>'
+        + '<td class="num">' + (x.pct != null ? x.pct.toFixed(1) + '%' : dash) + '</td>'
+        + (hasLab ? '<td>' + labCell + '</td>' : '')
+        + (hasPair ? '<td title="' + G.esc(PAIR_TIP) + '">' + (pr ? G.fmt(pr.f) + ' → <b>' + G.fmt(pr.l) + '</b>'
+            + (pr.n ? ' <span class="muted small">(สอบ ' + pr.n + ' ครั้ง)</span>' : '') : dash) + '</td>' : '')
+        + '<td style="min-width:130px">' + (x.prog != null ? meter(x.prog) : dash) + '</td>'
+        + '<td>' + (hasDet ? '<button type="button" class="btn btn-sm" data-uopen="' + s.id + '" aria-expanded="false"'
+            + ' aria-controls="sunit-' + s.id + '">▸ รายด่าน</button>' : '') + '</td></tr>'
+        + (hasDet ? '<tr class="hidden unitrow" id="sunit-' + s.id + '" data-sunit="' + s.id + '"><td></td><td colspan="' + (ncol - 1) + '">'
+            + (a.criteria_note ? '<div class="muted small">เกณฑ์ที่เกมใช้: ' + G.esc(a.criteria_note) + '</div>' : '')
+            + us
+            + '<div class="muted small" style="margin-top:6px">ชื่อด่านและคะแนนตามที่เกมส่ง'
+            +   (a.computed_at ? ' · เกมคิดผล ' + G.timeAgo(a.computed_at) : '') + '</div></td></tr>' : '');
+    }).join('');
+    return '<div class="card"><div class="stickwrap"><table class="gol stick" id="sc-table">' + head + '<tbody>' + body + '</tbody></table></div>'
+      + '<div class="form-hint">กดหัวคอลัมน์เพื่อเรียง · <b>–</b> = ยังไม่มีข้อมูล (ไม่ใช่ 0) · กดชื่อเพื่อเปิดหน้ารายคน'
+      + (hasLab ? ' · ระดับ = ป้ายที่เกมส่งมา เว็บกลางไม่ตัดระดับเอง' : '')
+      + (hasPair ? ' · คอลัมน์สอบ = คะแนนสอบด่าน 8 ที่บันทึกไว้ครั้งแรกและครั้งสุดท้าย (ข้อสอบชุดเดิม สอบซ้ำได้ ไม่ใช่การสอบสองครั้งที่ควบคุมเงื่อนไข · ไม่ใช่คะแนนที่ผู้เรียนได้รับ)' : '')
+      + '</div></div>';
+  }
+
+  /* ตาราง "ทุกเกม" (มติ ข2-2) — แถว = นักเรียน · คอลัมน์ = เกมในทะเบียน (ยึด game_id) · ไม่บวกและไม่เฉลี่ยข้ามเกม
+     เนื้อเดิมของตาราง "ผลสัมฤทธิ์รายคน" (V.1.6.5 ถอดคอลัมน์คะแนนรวมแล้ว) — ย้ายมาเป็นฟังก์ชัน */
+  function achAllTable(cid, games, stu) {
+    let html = '<h2 class="section-title">ผลสัมฤทธิ์รายคน <span class="sub">ทุกเกม — แตะชื่อเพื่อดูรายละเอียด</span></h2>'
+      + '<div class="card table-scroll"><table class="gol" id="ach-all"><thead><tr><th scope="col">เลขที่</th><th scope="col" class="nm">ชื่อ</th>'
+      + games.map((g) => '<th scope="col">' + G.esc(g.name) + '</th>').join('')
+      /* ⭐ V.1.6.5 (Audit F3) — คอลัมน์ "คะแนนรวม" ที่บวกคะแนนดิบข้ามเกมถูกถอดออก
+         เหตุผล: คะแนนแต่ละเกมมาจากเครื่องมือวัดคนละชุด (เพดานคนละเลข เกณฑ์คนละแบบ)
+         การบวกเป็นเลขเดียวขัดกติกาของเว็บกลางเอง "ห้ามเปรียบเทียบคะแนนดิบต่างเกม"
+         และของเดิมหนักกว่านั้น: แถวที่ยังไม่มีใบรายงานถูกเติมด้วย best_score ของความคืบหน้า
+         = เลขสองมาตรวัดปนอยู่ในผลบวกเดียวโดยไม่มีป้ายบอก
+         แทนที่ด้วย "สถานะผลจากเกม" (ส่งครบกี่เกม) ซึ่งตอบคำถามเดิมของครู
+         ("คนไหนตามไม่ทัน") โดยไม่สร้างเลขที่ไม่มีความหมาย · ภาค 2 ใช้หลักเดียวกันบนจอของเขา */
+      + '<th scope="col" class="num">ผลจากเกม</th></tr></thead><tbody>';
+    const labOf = {};
+    games.forEach((g) => { labOf[g.id] = gameHasLabels(g.id); });
+    stu.forEach((s) => {
+      const prows = progOf(s.id);
+      const dim = isOn(s) ? '' : ' style="opacity:.6"';
+      let acCount = 0, waiting = 0;
+      const cells = games.map((g) => {
+        const p = prows.find((x) => x.game_id === g.id);
+        const ac = achOf(s.id, g.id);
+        if (ac) acCount += 1;
+        else if (p) waiting += 1;      /* เล่นแล้วแต่ใบรายงานยังไม่มา */
+        if (ac) {
+          /* แถบต้องเป็น "สัดส่วนคะแนน" เรื่องเดียวกับตัวเลขข้างบน — เดิมวาดความคืบหน้า
+             (คนละเรื่องกัน) เลยดูเหมือนเลขกับแถบไม่ตรงกัน · ความคืบหน้าแยกไปอีกบรรทัดพร้อมป้าย */
+          const pc = achPct(ac);
+          const lab = String(ac.grade_label || '').trim();
+          return '<td style="min-width:150px"' + (ac.criteria_note ? ' title="' + G.esc(ac.criteria_note) + '"' : '') + '>'
+            + '<div><b>' + G.fmt(ac.score) + '</b>'
+            + (ac.max_score != null ? '<span class="muted small">/' + G.fmt(ac.max_score) + '</span>' : '')
+            + (pc != null ? ' <span class="muted small">= ' + pc.toFixed(1) + '%</span>' : '')
+            /* [V.1.6.49 · มติ ข2-จ] ป้ายว่างของเกมที่ส่งป้าย = คำกลางของเว็บ · เกมที่ไม่ส่งป้ายเลย = ไม่เขียนอะไร */
+            + (lab ? ' <span class="muted small">(' + G.esc(lab) + ')</span>'
+                   : (labOf[g.id] ? ' <span class="muted small">(' + NO_LABEL + ')</span>' : ''))
+            + (ac.is_legacy ? ' <span class="muted small">เก่า</span>' : '') + '</div>'
+            + (pc != null ? meter(pc) : '')
+            + (ac.progress_percent != null
+                ? '<div class="muted small">เล่นไปแล้ว ' + G.fmt(ac.progress_percent) + '% ของเนื้อหา</div>' : '')
+            + '</td>';
+        }
+        return '<td style="min-width:150px">' + (p ? meter(p.progress_percent)
+          + '<div class="muted small">คะแนน ' + G.fmt(p.best_score) + '</div>'
+          + '<div class="muted small">รอผลสรุปจากเกม</div>' : '<span class="muted small">ยังไม่เริ่ม</span>') + '</td>';
+      }).join('');
+      html += '<tr' + dim + '><td class="num">' + G.esc(s.student_number || '–') + '</td>'
+        + '<td class="nm"><a href="#/student/' + s.id + '">' + G.esc((s.first_name || '') + ' ' + (s.last_name || '')) + '</a>'
+        + (s.character_name ? ' <span class="muted small">🎮 ' + G.esc(s.character_name) + '</span>' : '')
+        + offTag(s) + '</td>'
+        + cells
+        + '<td class="num"><b>' + acCount + '</b><span class="muted small">/' + games.length + ' เกม</span>'
+        +   (waiting ? '<div class="muted small">รอผลอีก ' + waiting + '</div>' : '')
+        + '</td></tr>';
+    });
+    return html + '</tbody></table>'
+      + '<div class="form-hint">คะแนนของแต่ละเกมมาจาก<b>เครื่องมือวัดคนละชุด</b> '
+      + 'จึงแสดงแยกรายเกมและไม่นำมาบวกหรือเทียบข้ามเกม · '
+      + 'ดูผลละเอียดรายด้านของแต่ละคนได้จากชื่อนักเรียน</div>'
+      + '</div>';
+  }
+
+  /* แท็บ "ตั้งค่าห้อง" — ของที่ตั้งครั้งเดียวตอนเปิดเทอม รวมไว้ที่เดียว:
+     การ์ดห้องชุดเดียวกับหน้ารายการห้อง (โค้ด · ใบแจกโค้ด · แชร์ลิงก์ · แก้ไข · CSV รายชื่อ · ปิดห้อง · ลบห้อง — ปุ่มและตัวรับเดิม)
+     + สวิตช์เกมที่เปิดให้ห้องนี้ */
+  function roomSetSection(r) {
+    return '<h2 class="section-title">ข้อมูลห้องและการแจกโค้ด</h2>'
+      + '<div class="roomlist" id="set-room">' + roomManageCard(r, true) + '</div>'
+      + '<h2 class="section-title">เกมที่เปิดให้ห้องนี้ '
       + '<span class="sub">ปิดแล้วนักเรียนจะไม่เห็นเกมนั้นตอนใส่โค้ดเข้าห้อง</span></h2>'
       + '<div class="card">' + assignRows(r)
       + '<div class="form-hint">ปิดเกม = ซ่อนเกมนั้นจากหน้าเข้าห้องของห้องนี้เท่านั้น '
       + '<b>ผลการเล่นที่บันทึกไว้แล้วไม่หายไปไหน</b> เปิดกลับมาเมื่อไหร่ก็เห็นครบเหมือนเดิม · '
       + 'ยังไม่เปิดเกมสักเกม = นักเรียนเลือกเล่นได้ทุกเกมที่เผยแพร่อยู่</div></div>';
+  }
+
+  function renderRoom(cid) {
+    const r = roomById(cid);
+    /* roomById อ่านจาก S.rooms ซึ่งกรองห้องผู้เล่นทั่วไปออกแล้ว — ลิงก์ตรงเข้าห้องนั้นจึงเด้งกลับหน้ารวม */
+    if (!r) { location.hash = '#/'; return; }
+    const stu = studentsOf(cid);
+    /* เกมที่ห้องนี้เปิดใช้ เรียงตามทะเบียน (ชื่อเกม) — ชุดเดียวกับ enabledGames(cid) */
+    const allGames = gamesInScope(cid);
+    if (GAME && !allGames.some((g) => g.id === GAME)) GAME = '';
+    /* [มติ ข2-1] ครูยังไม่ได้เลือกเกมเอง ⇒ เลือกเกมแรกให้ จะได้เปิดห้องมาเจอแถบสรุป + ตารางรายคนทันที */
+    if (!GAME && allGames.length && !(ALLG && allGames.length >= 2)) GAME = allGames[0].id;
+    const games = GAME ? allGames.filter((g) => g.id === GAME) : allGames;
+    const gSel = GAME ? gameById(GAME) : null;
+    const sums = S.summary.filter((x) => x.classroom_id === cid && rowGameOk(x));
+    _scopeMsg = 'กำลังดู: ' + r.name + ' · ' + (gSel ? gSel.name : 'ทุกเกม');
+
+    let html = '<div class="roomhead"><h2 style="margin:0;font-size:20px">🏫 ' + G.esc(r.name) + '</h2>'
+      + '<span class="muted" style="font-size:14px">โค้ดเข้าห้อง <span class="joinkey" style="font-size:15px">' + G.esc(r.join_key) + '</span></span>'
+      + '<button class="btn btn-sm" data-copy="' + G.esc(r.join_key) + '">คัดลอก</button>'
+      + '<button class="btn btn-sm" data-sheet="' + r.id + '">🖨 ใบแจกโค้ด</button></div>'
+      + '<div class="muted small">นักเรียน ' + stu.length + ' คน · เกมที่เปิดใช้ ' + allGames.length + ' เกม</div>'
+      + roomTabs(cid);
+
+    if (RTAB === 'roster') {
+      html += rosterSection(cid, stu);
+    } else if (RTAB === 'set') {
+      html += roomSetSection(r);
+    } else if (!allGames.length) {
+      html += '<div class="card" id="sc-nogame">ยังไม่ได้เปิดเกมให้ห้องนี้ — เปิดได้ที่แท็บ <a href="#/room/' + cid + '/set">⚙️ ตั้งค่าห้อง</a></div>';
+    } else {
+      /* เกมที่เก็บคะแนนอย่างเดียว ไม่มีมุมมองสมรรถนะ/เทียบเกณฑ์/วิจัย (ไม่ใช่ตารางว่าง) — ของเกมอื่นอยู่ครบ */
+      const hide = (gSel && !gameHasComp(gSel)) ? ['comp', 'cmp', 'research'] : [];
+      if (hide.indexOf(TAB) >= 0) TAB = 'ach';
+      html += gameChips(cid, allGames);
+      html += gSel ? scoreStrip(cid, gSel, stu)
+        /* "ทุกเกม": ไม่มีแถบสรุปรวม (ไม่เฉลี่ยข้ามเกม) — เหลือแถบอัปเดตผลแบบเดิม */
+        : '<div class="card" id="gr-bar" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0">'
+          +   '<div style="flex:1;min-width:220px"><b>ผลจากเกม</b>'
+          +     '<div class="muted small" id="gr-msg">' + GR_HINT + '</div></div>'
+          +   '<button class="btn btn-sm btn-primary" id="gr-go">🔄 อัปเดตผลจากเกม</button>'
+          + '</div>';
+      /* ช่องเลือกห้อง (เฉพาะมุมมองวิจัย — เทียบสองห้อง) ยังอยู่ที่เดิม */
+      html += pickerBar(cid);
+      html += '<div class="toolrow">' + tabs(hide) + '<span class="sp"></span>'
+        + '<button type="button" class="btn btn-sm" id="ex-toggle" aria-expanded="' + EX_OPEN + '" aria-controls="ex-box">⬇ ส่งออก / 🖨 พิมพ์</button></div>';
+      html += exportBar(cid);
+
+      if (TAB === 'cert') {
+        html += certSection(cid);
+      } else if (TAB === 'research') {
+        /* [V.1.6.34 · D2] แท็บข้อมูลวิจัยรายห้อง */
+        html += researchSection(cid);
+      } else if (TAB === 'cmp') {
+        /* [V.1.6.22 · ครูสั่ง] เทียบเกณฑ์ เกม/ครู/เพื่อน/ตนเอง */
+        html += '<h2 class="section-title">เทียบเกณฑ์ '
+          + '<span class="sub">เกม · ครู · เพื่อน · ตนเอง — ดูว่าสี่แหล่งเห็นตรงกันไหม</span></h2>'
+          /* [V.1.6.45 · ครูสั่ง ข้อ 2] บอกตรง ๆ ว่าเพื่อนประเมินด้านไหนได้บ้าง — ช่องว่างในด้านอื่นคือ "ยังไม่ได้ประเมิน" ไม่ใช่ศูนย์ */
+          + '<div class="card small cmp-peer-note" style="margin-bottom:8px">👥 <b>เพื่อน</b> = แบบประเมินเพื่อนในเกม (หน้า 0–4 → ระดับ 3–6) · '
+          + '<b>ทำงานเป็นทีม 3 ข้อ</b> มีทุกรุ่น · อีก 5 ด้าน ด้านละ 1 ข้อ เฉพาะเกมรุ่น V.7.80 ขึ้นไป ⇒ ช่อง – ของเพื่อนในด้านอื่น = เพื่อนยังไม่ได้ประเมินด้านนั้น ไม่ใช่ศูนย์ · '
+          /* [V.1.6.49] ตารางรายชื่อย้ายไปแท็บ "รายชื่อ" — ชี้ทางให้ตรง */
+          + '🧑‍🏫 <b>ครู</b> ให้คะแนนได้เองที่ปุ่ม "🧑‍🏫 ประเมิน" ท้ายแถวนักเรียนใน<a href="#/room/' + cid + '/roster">แท็บรายชื่อ</a> (บันทึกแล้วเกมคำนวณระดับใหม่ให้)</div>'
+          + '<div class="card table-scroll">' + compareTable(cid) + '</div>';
+      } else if (TAB === 'comp') {
+        /* [V.1.6.49] ตารางระดับสมรรถนะรายคน (วงกลม 3–6) ย้ายจากตารางรวมบนสุดมาอยู่หัวมุมมองนี้
+           คอลัมน์ 6 ด้านเหมือนเดิม · เลือกเกมเดียว = ช่องนับเฉพาะแถวของเกมนั้น (rowGameOk) + คะแนนเก็บของเกมนั้น */
+        html += '<h2 class="section-title">ระดับสมรรถนะรายคน '
+          + '<span class="sub">แตะแถวเพื่อดูรายละเอียด</span></h2>'
+          + '<div class="card table-scroll">' + unifiedTable(cid) + '</div>';
+        html += comp6Section(cid) + comp6Table(cid) + compSection(cid);
+        html += '<h2 class="section-title">สมรรถนะรายคน</h2>'
+          + '<div class="card table-scroll">' + compTable(cid) + '</div>';
+        html += '<h2 class="section-title">มาตรฐานการเรียนรู้ของเกมที่เปิดใช้ในห้องนี้ '
+          + '<span class="sub">ใช้อ้างอิงในแผนการสอนได้</span></h2>'
+          + '<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))">'
+          + (games.length ? games.map((g) => '<div class="std-slot" data-std-game="' + G.esc(g.code) + '"></div>').join('')
+                          : '<div class="card muted">ยังไม่ได้เปิดเกมให้ห้องนี้</div>')
+          + '</div>';
+      } else if (gSel) {
+        html += pipeNote(achRows(cid).length > 0)
+          + '<h2 class="section-title">คะแนนรายคน <span class="sub">' + G.esc(gSel.name) + ' · ' + G.esc(r.name) + '</span></h2>'
+          + scoreTable(cid, gSel, stu);
+      } else {
+        html += '<div class="tiles">' + (sums.length ? sums.map((x) =>
+          '<div class="tile"><div class="label">' + G.esc(x.game_name) + '</div>'
+          + '<div class="value">' + (x.avg_progress == null ? '–' : Math.round(x.avg_progress)) + '<span class="unit">% เฉลี่ย</span></div>'
+          + '<div class="muted small">เล่นแล้ว ' + x.students_played + '/' + stu.length + ' คน · คะแนนเฉลี่ย ' + G.fmt(x.avg_best_score) + '</div></div>'
+        ).join('') : '<div class="tile"><div class="label">ยังไม่มีข้อมูลการเล่น</div></div>') + '</div>';
+        html += pipeNote(achRows(cid).length > 0) + achAllTable(cid, games, stu);
+      }
+    }
 
     $('content').innerHTML = html;
     /* [V.1.6.9] ผูกปุ่มอัปเดตผลจากเกม — ไล่ทีละเกมที่เปิดใช้ในห้องนี้ */
@@ -3212,6 +3540,8 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     bindPickers(() => renderRoom(cid));
     bindRoster(cid);
     mountStandardsPanels();
+    /* [V.1.6.49] ปุ่มจัดการห้องในแท็บ "ตั้งค่าห้อง" + ปุ่มใบแจกโค้ดที่หัวห้อง ใช้ตัวรับชุดเดียวกับหน้ารายการห้อง */
+    bindRoomActions();
   }
 
   /** วางแผงมาตรฐานการเรียนรู้ (คอมโพเนนต์กลางตัวเดียวกับที่ Dashboard ของเกมใช้) */
@@ -3391,7 +3721,8 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
   function unifiedTable(cid) {
     const stu = studentsOf(cid);
     if (!stu.length) return '<div class="card muted">ยังไม่มีนักเรียนในห้องนี้</div>';
-    const games = gamesInScope(cid);
+    /* [V.1.6.49] อยู่ในมุมมองสมรรถนะของเกมที่เลือก — คอลัมน์คะแนนเก็บเหลือเฉพาะเกมนั้น (ช่องสมรรถนะกรองด้วย rowGameOk อยู่แล้ว) */
+    const games = gamesInScope(cid).filter((g) => !GAME || g.id === GAME);
     const dims = COMP6;
 
     /* หัวตารางสองชั้น — ชั้นบนคือชื่อกลุ่ม ชั้นล่างคือคอลัมน์จริง
@@ -3520,7 +3851,15 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
   function rosterSection(cid, stu) {
     const on = stu.filter((x) => x.is_active !== false);
     const off = stu.filter((x) => x.is_active === false);
-    let html = '<h2 class="section-title">รายชื่อนักเรียน <span class="sub">'
+    /* [V.1.6.49 · แท็บรายชื่อ] กล่องเพิ่มนักเรียนขึ้นก่อนตาราง — เดิมอยู่ท้ายหน้าห้อง ลึก ~4 จอ (สำรวจ 29 พ.ย.) */
+    let html = '<h2 class="section-title">เพิ่มนักเรียน</h2>'
+      + '<div class="card" style="max-width:560px">'
+      + '<label class="f" for="as-lines">พิมพ์ทีละบรรทัด: เลขที่ ชื่อ นามสกุล</label>'
+      + '<textarea id="as-lines" placeholder="1 สมชาย ใจดี&#10;2 สมหญิง เรียนเก่ง"></textarea>'
+      + '<button class="btn btn-primary" style="margin-top:10px" id="as-go">+ เพิ่มรายชื่อ</button>'
+      + '<div class="form-hint">วางจาก Excel ได้ทั้งห้อง (บรรทัดละคน) · '
+      + 'ถ้าห้องนี้ตั้งเป็น "ค้นหาชื่อโรงเรียนได้" ไม่ควรใส่ชื่อ-นามสกุลจริง ใช้ชื่อเล่นแทน</div></div>';
+    html += '<h2 class="section-title">รายชื่อนักเรียน <span class="sub">'
       + on.length + ' คน' + (off.length ? ' · ปิดการใช้งาน ' + off.length + ' คน' : '') + '</span></h2>';
     if (stu.length) {
       html += '<div class="card table-scroll"><table class="gol"><thead><tr>'
@@ -3546,14 +3885,9 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
           + '<tr class="hidden" data-sedit="' + x.id + '"><td colspan="5"></td></tr>';
       });
       html += '</tbody></table></div>';
+    } else {
+      html += '<div class="card muted">ยังไม่มีนักเรียนในห้องนี้ — เพิ่มได้ที่กล่องด้านบน</div>';
     }
-    html += '<h2 class="section-title">เพิ่มนักเรียน</h2>'
-      + '<div class="card" style="max-width:560px">'
-      + '<label class="f" for="as-lines">พิมพ์ทีละบรรทัด: เลขที่ ชื่อ นามสกุล</label>'
-      + '<textarea id="as-lines" placeholder="1 สมชาย ใจดี&#10;2 สมหญิง เรียนเก่ง"></textarea>'
-      + '<button class="btn btn-primary" style="margin-top:10px" id="as-go">+ เพิ่มรายชื่อ</button>'
-      + '<div class="form-hint">วางจาก Excel ได้ทั้งห้อง (บรรทัดละคน) · '
-      + 'ถ้าห้องนี้ตั้งเป็น "ค้นหาชื่อโรงเรียนได้" ไม่ควรใส่ชื่อ-นามสกุลจริง ใช้ชื่อเล่นแทน</div></div>';
     return html;
   }
 
@@ -4070,6 +4404,37 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
   document.addEventListener('click', function (ev) {
     const t = ev.target.closest('[data-tab]');
     if (t) { TAB = t.getAttribute('data-tab'); route(); return; }
+    /* ══ [V.1.6.49] หน้าห้องแบบแท็บ — ชิปเกม · เรียงคอลัมน์ · กางรายด่าน · กล่องส่งออก/พิมพ์ ══
+       วาดใหม่แล้วคืนตำแหน่งเลื่อน (ท่าเดียวกับสวิตช์เกม) — ครูกดเรียงกลางตารางแล้วหน้าต้องไม่เด้งขึ้นบนสุด */
+    const keepY = (fn) => { const y = window.scrollY; fn(); window.scrollTo(0, y); };
+    const gc = ev.target.closest('[data-gchip]');
+    if (gc) { GAME = gc.getAttribute('data-gchip') || ''; ALLG = (GAME === ''); keepY(route); return; }
+    const so = ev.target.closest('[data-sort]');
+    if (so) {
+      const k = so.getAttribute('data-sort');
+      /* คอลัมน์ตัวเลขกดครั้งแรก = มาก→น้อย (ครูมองหาคนคะแนนสูง/ต่ำสุดก่อน) · เลขที่และชื่อ = น้อย→มาก */
+      if (SORT.k === k) SORT.d = -SORT.d; else SORT = { k: k, d: (k === 'score' || k === 'pct' || k === 'prog') ? -1 : 1 };
+      keepY(route);
+      const nb = document.querySelector('[data-sort="' + k + '"]');
+      if (nb) { try { nb.focus({ preventScroll: true }); } catch (e) {} }
+      return;
+    }
+    const uo = ev.target.closest('[data-uopen]');
+    if (uo) {
+      const tr = document.querySelector('[data-sunit="' + uo.getAttribute('data-uopen') + '"]');
+      if (!tr) return;
+      const open = tr.classList.toggle('hidden') === false;
+      uo.setAttribute('aria-expanded', String(open));
+      uo.textContent = open ? '▾ ซ่อน' : '▸ รายด่าน';
+      return;
+    }
+    if (ev.target.closest('#ex-toggle')) {
+      EX_OPEN = !EX_OPEN;
+      const bx = $('ex-box'); if (bx) bx.hidden = !EX_OPEN;
+      const tg = $('ex-toggle'); if (tg) tg.setAttribute('aria-expanded', String(EX_OPEN));
+      return;
+    }
+    if (ev.target.closest('#sc-print')) { printScores(); return; }
     const c = ev.target.closest('[data-copy]');
     if (c) { navigator.clipboard && navigator.clipboard.writeText(c.getAttribute('data-copy')); c.textContent = 'คัดลอกแล้ว ✓'; return; }
     /* [V.1.6.29] เกียรติบัตร + ส่งออก 5 หมวด — ค่าใน data-* เป็น "cid|sid" / "cid|kind" */
@@ -4088,6 +4453,8 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
   document.addEventListener('change', function (ev) {
     const cr = ev.target.closest('[data-cert-rule]');
     if (cr) { CERT_RULE = cr.value; route(); }
+    /* [V.1.6.49 · ข2-ก] ช่องติ๊กชื่อ-นามสกุลในกล่องส่งออก — ไม่วาดหน้าใหม่ (กล่องต้องเปิดค้างอยู่) */
+    if (ev.target && ev.target.id === 'ex-names') EX_NAMES = !!ev.target.checked;
   });
   document.addEventListener('change', async function (ev) {
     const a = ev.target.closest('[data-assign]');

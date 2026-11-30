@@ -363,7 +363,7 @@ a:hover { text-decoration: underline; }
 .brand .bname { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; }
 /* nowrap สำคัญ — ไม่งั้นพอหัวเว็บแน่น "เกมเพลิน" จะถูกหักเป็น "เกม" / "เพลิน" */
 .brand .bname .th { font-size: 18px; font-weight: 700; white-space: nowrap; }
-.brand .bname .en { font-size: 11.5px; font-weight: 500; color: var(--muted);
+.brand .bname .en { font-size: 12px; /* [V.1.6.49 · P-CODE-18 · ADR-003 v2] 11.5 → 12px */ font-weight: 500; color: var(--muted);
   letter-spacing: .02em; white-space: nowrap; }
 /* โลโก้ที่อัปโหลดมักมีคำว่า GamePlearn อยู่ในภาพแล้ว — ซ่อนบรรทัดอังกฤษไม่ให้ซ้ำ */
 .brand[data-haslogo="1"] .bname .en { display: none; }
@@ -696,7 +696,7 @@ label.f { display: block; font-size: 13px; color: var(--ink-2); margin: 10px 0 4
    ต้องมีสไตล์คู่กัน — ห้ามถอด aria-pressed ทิ้ง: index/contact/admin ยังใช้ .chip แบบปุ่มสลับอยู่จริง */
 .chip[aria-pressed="true"], .chip[aria-selected="true"] {
   background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
-.chip .n { font-size: 11.5px; opacity: .72; font-variant-numeric: tabular-nums; }
+.chip .n { font-size: 12px; /* [V.1.6.49 · P-CODE-18 · ADR-003 v2] 11.5 → 12px */ opacity: .72; font-variant-numeric: tabular-nums; }
 .chip[aria-pressed="true"] .n, .chip[aria-selected="true"] .n { opacity: .85; }
 .filter-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
   margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--grid); font-size: 13.5px; color: var(--ink-2); }
@@ -750,12 +750,12 @@ label.f { display: block; font-size: 13px; color: var(--ink-2); margin: 10px 0 4
 .gcover.g-board      { background: linear-gradient(135deg, #e2e6ea, #a4adb6); }
 .gcover .ribbon {
   position: absolute; top: 10px; left: 10px; background: var(--brand-orange); color: #fff;
-  font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 3px 10px;
+  font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; /* [V.1.6.49 · P-CODE-18 · ADR-003 v2] 11.5 → 12px */
   box-shadow: 0 1px 4px rgba(0,0,0,.18);
 }
 .gcover .partno {
   position: absolute; top: 10px; right: 10px; background: rgba(11,11,11,.62); color: #fff;
-  font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 3px 10px;
+  font-size: 12px; font-weight: 700; border-radius: 999px; padding: 3px 10px; /* [V.1.6.49 · P-CODE-18 · ADR-003 v2] 11.5 → 12px */
 }
 /* ---------- สไลด์ภาพรายด่านบนปกการ์ด (57_GAME_MEDIA.sql) ----------
    ปกซ้อน 2 ชั้น: ปกเดิมอยู่ล่าง (ไอคอน/cover_url) · ภาพด่านซ้อนทับด้านบน
@@ -776,7 +776,7 @@ label.f { display: block; font-size: 13px; color: var(--ink-2); margin: 10px 0 4
      · แถบบางลงจาก 21% เหลือราว 14% ของความสูง
    ความหมายของภาพไม่ได้หายไปกับแถบ เพราะ alt ของแต่ละใบยังบอกครบสำหรับโปรแกรมอ่านหน้าจอ */
 .gcover .gcap { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2;
-  padding: 8px 10px 5px; font-size: 11.5px; font-weight: 600; line-height: 1.3;
+  padding: 8px 10px 5px; font-size: 12px; font-weight: 600; line-height: 1.3; /* [V.1.6.49 · P-CODE-18 · ADR-003 v2] 11.5 → 12px */
   color: #fff; text-align: left; text-shadow: 0 1px 2px rgba(0,0,0,.6);
   background: linear-gradient(to top, rgba(11,11,11,.8), rgba(11,11,11,0));
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -889,7 +889,7 @@ button.zcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .cbar .cval { font-size: 14px; font-variant-numeric: tabular-nums; min-width: 78px; text-align: right; }
 .cbar.nodata .ctrack { background: var(--grid); }
 .cbar.nodata .cval { color: var(--muted); font-size: 12.5px; }
-.lvl { display: inline-block; font-size: 11.5px; color: var(--ink-2); border: 1px solid var(--border);
+.lvl { display: inline-block; font-size: 12px; /* [V.1.6.49 · P-CODE-18 · ADR-003 v2] 11.5 → 12px */ color: var(--ink-2); border: 1px solid var(--border);
   border-radius: 999px; padding: 1px 8px; margin-left: 6px; }
 .panel-note { color: var(--muted); font-size: 12.5px; margin-top: 10px; line-height: 1.5; }
 .std-slot { margin-top: 10px; }
@@ -1106,7 +1106,7 @@ input[type=number], input[inputmode="numeric"] { min-height: 26px; }
    หัวเว็บถูกจำกัดที่ max-width:1240px ⇒ จอ 1280 กับ 1440 มีที่เท่ากัน
    ป้ายชุดใหม่ยาวกว่าเดิม (ครูเคาะให้ใช้คำเต็มที่อ่านเข้าใจ) จึงบีบที่ระยะขอบแทนการตัดคำ
    — ตัดคำทิ้งจะเสียสิ่งที่ครูขอ ส่วนระยะขอบไม่มีใครสังเกต */
-.topbar .navlinks a:not(.btn){ padding:5px 6px; font-size:11.5px; letter-spacing:-.1px; }
+.topbar .navlinks a:not(.btn){ padding:5px 6px; font-size:12px; letter-spacing:-.1px; } /* [V.1.6.49 · P-CODE-18 · ADR-003 v2] 11.5 → 12px */
 .topbar .navlinks a:not(.btn) + a:not(.btn){ margin-left:0; }   /* ยกเว้นปุ่ม CTA — ต้องเด่นกว่าลิงก์เมนูตามกฎเดิม */
 .topbar .navlinks{ gap:2px; }
 .topbar-in{ max-width:1400px; }
@@ -1172,3 +1172,124 @@ input[type=number], input[inputmode="numeric"] { min-height: 26px; }
 .rs-insuff { color: #7a5b00; font-style: italic; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .rs-insuff { color: #e2b84a; } }
 :root[data-theme="dark"] .rs-insuff { color: #e2b84a; }
+
+/* ══ [V.1.6.49 · มติครู 29 พ.ย.] หน้าห้องแบบแท็บ — คะแนนเป็นแกนกลาง สมรรถนะเป็นชั้นเสริม ══════════
+   ตัวอักษรทุกชิ้นใหม่ ≥ 12px · สีใช้โทเคนเดิมทั้งหมด (ธีมมืดและทุกสกินตามเอง) */
+.roomhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 2px; }
+/* แท็บหลัก 3 อัน เป็นลิงก์ (เปลี่ยน hash) — ใช้หน้าตาเดียวกับ .tab แต่สถานะใช้ aria-current */
+.rtabs { margin: 14px 0 6px; }
+.rtabs .tab { text-decoration: none; display: inline-flex; align-items: center; font-size: 15.5px; }
+.rtabs .tab[aria-current="page"] { color: var(--accent-strong); border-bottom-color: var(--accent); font-weight: 700; }
+/* มุมมองชั้นที่สอง (ผลสัมฤทธิ์ · สมรรถนะ · เทียบเกณฑ์ · เกียรติบัตร · วิจัย) — เล็กกว่าแท็บหลัก */
+.toolrow { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 10px 0 8px; }
+.toolrow .sp { flex: 1; }
+.toolrow > .tabs { margin: 0; flex: 1 1 auto; }
+.tabs-sub .tab { font-size: 14px; padding-top: 6px; padding-bottom: 6px; }
+/* ชิปเลือกเกม — 1 ชิปต่อเกมในทะเบียน + "ทุกเกม" */
+.gchips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
+.gchip { cursor: pointer; font: inherit; text-align: left; color: var(--ink);
+  border: var(--border-w) solid var(--border); background: var(--surface);
+  border-radius: 14px; padding: 8px 13px; min-width: 150px; }
+.gchip:hover { border-color: var(--baseline); }
+.gchip b { display: block; font-size: 14.5px; }
+.gchip .m { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.gchip .m span { font-size: 12px; border-radius: 999px; padding: 0 8px; background: var(--page);
+  border: 1px solid var(--border); color: var(--ink-2); }
+.gchip[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); background: var(--tint-blue); }
+/* แถบสรุป: การเล่น 3 สถานะ · ค่าเฉลี่ย · จำนวนคนต่อป้าย · เวลาที่เกมคิดผล */
+.sumstrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 12px; margin: 10px 0 6px; }
+.sumstrip .tile .value { font-size: 23px; }
+.stbar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; margin: 8px 0 6px; background: var(--nodata); }
+.stbar i { display: block; height: 100%; }
+.stkey { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--ink-2); }
+.stkey .mk { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.st-has { background: var(--accent); }
+.st-wait { background: var(--warning); }
+.st-none { background: var(--nodata); border: 1px solid var(--baseline); }
+/* ป้ายระดับตามที่เกมส่ง — ข้อความล้วน ไม่ใช้สีตัดสิน · ป้ายเส้นประ = สถานะ (ไม่ใช่ระดับ) */
+.glab { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12.5px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--surface); color: var(--ink); white-space: nowrap; }
+.glab.none { color: var(--muted); font-weight: 400; border-style: dashed; }
+/* ตารางคะแนนรายคน — จอกว้าง: หัวตารางตรึงเมื่อเลื่อนลง (กล่องไม่เลื่อนแนวนอน หัวจึงตรึงกับจอได้)
+   จอแคบ: กล่องเลื่อนแนวนอน + ตรึงคอลัมน์ชื่อ (หัวไม่ตรึง — กล่องที่เลื่อนทำให้ top ไปอ้างกล่อง ไม่ใช่จอ) */
+/* position: relative = กล่องอ้างอิงของชิ้นที่วางแบบ absolute ข้างใน (เช่นป้าย .sr-only ในหัวคอลัมน์)
+   ไม่มีบรรทัดนี้ จอแคบหัวตารางไม่ตรึง ป้ายนั้นไปอ้างกับทั้งหน้า แล้วดันหน้าให้กว้างเกินจอ (เจอจริงตอนทดสอบ 390px) */
+.stickwrap { overflow: visible; position: relative; }
+.stick thead th { position: sticky; top: 0; background: var(--surface); z-index: 3; box-shadow: 0 1px 0 var(--grid); }
+@media (max-width: 899px) {
+  .stickwrap { overflow-x: auto; }
+  .stick thead th { position: static; }
+  .stick td.nm, .stick th.nm { position: sticky; left: 0; background: var(--surface); z-index: 2; box-shadow: 1px 0 0 var(--grid); }
+}
+table.gol th.sort { padding: 0; }
+.sortbtn { font: inherit; font-size: 12.5px; font-weight: 600; color: var(--muted); background: none; border: 0;
+  cursor: pointer; padding: 8px 10px; width: 100%; text-align: inherit; white-space: nowrap; }
+.sortbtn::after { content: " ↕"; opacity: .45; }
+th.sort[aria-sort="ascending"] .sortbtn::after { content: " ▲"; opacity: 1; }
+th.sort[aria-sort="descending"] .sortbtn::after { content: " ▼"; opacity: 1; }
+th.sort[aria-sort="ascending"] .sortbtn, th.sort[aria-sort="descending"] .sortbtn { color: var(--accent-strong); }
+table.gol th.num .sortbtn { text-align: right; }
+table.gol .btn { white-space: nowrap; }
+tr.unitrow > td { background: var(--page); }
+/* กล่องส่งออก/พิมพ์ */
+.exbox[hidden] { display: none !important; }
+.exbox { margin: 0 0 12px; }
+.exbox .exnames { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0 8px; font-size: 14px; cursor: pointer; }
+.exbox .exnames input { width: 18px; height: 18px; flex: none; }
+.exbox .exbtns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 6px; }
+@media print {
+  /* ปุ่มเรียงอยู่ในหัวตาราง — กฎ "button ซ่อน" ด้านบนจะลบหัวคอลัมน์ทิ้ง ต้องคืนไว้ */
+  table.gol .sortbtn { display: inline !important; padding: 0; }
+  .sortbtn::after { content: "" !important; }
+  .gchips, .sumstrip #gr-go, #gr-msg, .exbox { display: none !important; }
+  .stick thead th { position: static !important; box-shadow: none !important; }
+  /* ไม่ติ๊ก "ใส่ชื่อ-นามสกุลด้วย" = งานพิมพ์มีเลขที่อย่างเดียว (คอลัมน์ชื่อถูกซ่อนเฉพาะตอนพิมพ์) */
+  body.pr-nonames .nm { display: none !important; }
+}
+
+/* ═══ [V.1.6.50 · STD-004 · คำครู 29 พ.ย. 22:3x "ปรับ UI ได้เลย"] เป้ากดบนจอสัมผัส ≥ 44×44 px ═══
+   วัดก่อนแก้ (V.1.6.49 · จอ 390 สัมผัส · ข้อมูลสมมติของชุดทดสอบ): ปุ่ม/ลิงก์สูง 19–41px
+   หน้าละ 24–35 จุด (ปุ่มเล็ก 30 · เมนูบน 29 · แท็บ 35 · ช่องกรอก 38 · ปุ่มโหมดสี 38×38 · ลิงก์ท้ายหน้า 24)
+   ทำเฉพาะอุปกรณ์ที่ใช้นิ้ว (pointer: coarse) — จอเมาส์/ทัชแพดขนาดเดิมทุกพิกเซล ผังโต๊ะครูไม่ขยับ
+   ลิงก์ที่อยู่กลางประโยค (inline) ไม่ขยาย — ข้อยกเว้นของ WCAG 2.5.8 · ตัวอักษรไม่เปลี่ยนขนาด */
+@media (pointer: coarse) {
+  .btn, .btn-sm, .chip, .gchip, .tab, .sortbtn { min-height: 44px; }
+  .theme-btn { width: 44px; height: 44px; }
+  input[type=text], input[type=password], input[type=email], input[type=search],
+  input[type=number], input[type=date], select { min-height: 44px; }
+  .topbar .brand, .topbar .navlinks a:not(.btn), .navlinks.navsub a[data-nav], .crumb a { min-height: 44px; display: inline-flex; align-items: center; }
+  /* เมนูบนเป็นแถวเลื่อนแนวนอน — ห้ามตั้ง min-width (จะปลด min-width:auto ให้ลิงก์หดจนตัวอักษรทับกัน · เจอจริงตอนวัดรอบแรก)
+     ลิงก์สั้นสุด "ติดต่อ" กว้าง 41px ⇒ เติมขอบซ้ายขวาให้เกิน 44px แทน */
+  .topbar .navlinks a:not(.btn) { padding-left: 8px; padding-right: 8px; flex-shrink: 0; }
+  .sitefoot a { padding: 12px 0; }
+  .stick td.nm a { display: inline-flex; align-items: center; min-height: 44px; }
+  .foot .foot-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
+  button.gp-tour-open { min-height: 44px; padding: 0 6px; }
+}
+
+/* ═══ [V.1.6.50] ลดการเคลื่อนไหวทั้งเว็บ เมื่อเครื่องตั้ง "ลดภาพเคลื่อนไหว" (WCAG 2.3.3) ═══
+   เดิมมีเฉพาะ 3 จุด (สโลแกน · ภาพปกเกม · แท็บ) — ตัวหมุนโหลด/ไฮไลต์การ์ด/โครงร่างโหลดยังขยับ */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ═══ [V.1.6.50] โครงร่างระหว่างโหลดรายชื่อเกม (skeleton) — แทนการ์ดหมุนใบเดียว ═══
+   ขนาดเท่าการ์ดเกมจริง (ปก 16:9 + หัวเรื่อง 2 บรรทัด) ⇒ หน้าไม่กระโดดตอนการ์ดจริงมาแทน (CLS)
+   ไม่ใช้คลาส .gcard (ชุดทดสอบนับการ์ดเกมจริงด้วยคลาสนั้น) · ข้อความ "กำลังโหลด…" ยังอ่านได้ด้วยโปรแกรมอ่านจอ */
+.sk-card { padding: 0; overflow: hidden; border-radius: var(--r-lg); }
+.sk-card .sk-body { padding: 14px 16px 18px; }
+.sk { background: var(--grid); border-radius: 6px; position: relative; overflow: hidden; }
+.sk-cover { aspect-ratio: 16 / 9; width: 100%; border-radius: 0; }
+.sk-line { height: 14px; margin-top: 10px; }
+.sk-line.w60 { width: 60%; }
+.sk-line.w85 { width: 85%; }
+.sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent);
+  animation: sk-shine 1.3s ease-in-out infinite; }
+[data-theme="dark"] .sk::after { background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .08), transparent); }
+@media (prefers-color-scheme: dark) { [data-theme="auto"] .sk::after {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .08), transparent); } }
+@keyframes sk-shine { to { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .sk::after { display: none; } }
+@supports not (aspect-ratio: 16 / 9) { .sk-cover { height: 160px; } }

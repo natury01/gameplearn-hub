@@ -15,9 +15,23 @@
 #   = บล็อกนั้นไม่เคยทำงานตามที่ตั้งใจเลย · ถอดทิ้งพฤติกรรมจึงเท่าเดิมทุกอย่าง แต่ไฟล์เลิกโกหก
 #   ถ้าอยากให้รูป cache ยาวจริง ต้องย้าย Cache-Control ออกจาก /* ไปแปะรายหน้า — เสี่ยงซ้ำรอย
 #   F11 (หลุดสักหน้า = เว็บค้างรุ่นเก่า) แลกกับ favicon ไฟล์เดียว ไม่คุ้ม
+#
+# ⭐ V.1.6.51 (CX-03 · P-CODE-21 · ทางกันชั่วคราว) — ภาพบนเว็บกลางมาได้จาก 2 ที่เท่านั้น
+#   เดิม img-src 'self' data: https: = ภาพจากเว็บไหนก็ได้ — และฟังก์ชันส่งภาพแกลเลอรีของเกม
+#   (rpc_publish_media) ใครก็เรียกได้ ⇒ ภาพจากเว็บอื่นขึ้นหน้าแรกที่นักเรียนเห็นได้
+#   ใหม่: 'self' = gameplearn.com (ภาพของเว็บกลาง + ภาพด่านของสองเกมที่อยู่ใต้โดเมนเดียวกัน)
+#       + ที่เก็บ brand ของโปรเจกต์ (ปกเกม · โลโก้ · QR · ไอคอนแท็บ — อัปได้เฉพาะผู้ดูแล)
+#   วัดของจริงก่อนตั้ง (30 พ.ย. 2569 11:24 · อ่านด้วยกุญแจสาธารณะ): แกลเลอรี 27 ภาพ =
+#       /kan-adventure/img/ 14 + /kan-adventure2/assets/ 13 · ปก 2 · โลโก้ · QR · ไอคอนแท็บ = brand/ ทั้งหมด
+#       ⇒ ไม่มีภาพจริงหายสักภาพ
+#   กันถึงโฟลเดอร์ brand/ ไม่ใช่ทั้งโดเมน supabase — ที่เก็บอื่นของโปรเจกต์อาจให้คนอื่นอัปได้
+#   ภาพแกลเลอรีที่ถูกกันโหลดไม่ขึ้นแล้วถูกปิดทิ้ง (ตัวดัก error ของหน้าแรก) ปกของเกมยังอยู่
+#   ทางแก้ถาวร = ตรวจผู้ส่งในฟังก์ชันฝั่งฐาน (SQL ผ่าน AUDIT) — รอบถัดไป
+#   ⚠️ แหล่งภาพใหม่ (เช่นย้ายเกมไปโดเมนอื่น · ที่เก็บใหม่) ต้องเพิ่มที่บรรทัดนี้ก่อน ไม่งั้นภาพหายเงียบ
+#      ชุด test/t_csp51.mjs ล็อกไว้ทั้งสองทาง (ภาพจริงต้องขึ้น · ภาพจากที่อื่นต้องไม่ถูกขอเลย)
 
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://janoonnhzpwjnxqjvswt.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://janoonnhzpwjnxqjvswt.supabase.co/storage/v1/object/public/brand/; connect-src 'self' https://janoonnhzpwjnxqjvswt.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin

@@ -774,6 +774,38 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     if (hint) hint.textContent = playHint(el.value);
   });
 
+  /* [V.1.6.52 · P-CODE-24] ระดับชั้น — ครูแจ้ง 30 พ.ย.: ใส่ 7 ตามคำแนะนำ "ม.1 ใส่ 7" แล้วการ์ดขึ้น "ป.1–7"
+     ⇒ ใต้ช่องบอกทันทีว่าการ์ดจะขึ้นว่าอะไร ด้วยตัวแปลงเดียวกับหน้าแรก (KC.gradeRangeText ใน gp-catalog.js)
+     · รับเฉพาะเลข 1–12 · ต่ำสุดต้องไม่มากกว่าสูงสุด · ว่าง = ไม่ระบุ */
+  const GRADE_RULE = 'ป.1–6 ใส่ 1–6 · ม.1–6 ใส่ 7–12';
+  const gradeOk = (v) => v === '' || v == null || (Number.isInteger(Number(v)) && Number(v) >= 1 && Number(v) <= 12);
+  function gradeProblem(min, max) {
+    if (!gradeOk(min) || !gradeOk(max)) return 'ใส่ได้เฉพาะเลข 1–12';
+    if (min !== '' && min != null && max !== '' && max != null && Number(min) > Number(max))
+      return 'ระดับต่ำสุดต้องไม่มากกว่าระดับสูงสุด';
+    return '';
+  }
+  function gradeHint(min, max) {
+    min = min == null ? '' : String(min).trim();
+    max = max == null ? '' : String(max).trim();
+    const bad = gradeProblem(min, max);
+    if (bad) return '⚠️ ' + bad + ' · ' + GRADE_RULE;
+    const t = KC.gradeRangeText ? KC.gradeRangeText(min, max) : '';
+    return (t ? 'การ์ดจะขึ้นว่า ' + t + ' · ' : '') + GRADE_RULE;
+  }
+  function gradeVal(gid, f) {
+    const x = document.querySelector('[data-game="' + gid + '"][data-field="' + f + '"]');
+    return x ? x.value : '';
+  }
+  function refreshGradeHint(gid) {
+    const hint = document.querySelector('[data-grade-hint-for="' + gid + '"]');
+    if (hint) hint.textContent = gradeHint(gradeVal(gid, 'minimum_grade'), gradeVal(gid, 'maximum_grade'));
+  }
+  document.addEventListener('input', function (ev) {
+    const el = ev.target.closest('[data-field="minimum_grade"][data-game],[data-field="maximum_grade"][data-game]');
+    if (el) refreshGradeHint(el.getAttribute('data-game'));
+  });
+
   /* ---- ติ๊กกลุ่มสาระ / สมรรถนะ → เขียนลง game_framework_items ---- */
   function checkRow(gid, kind, list) {
     const on = codesOfGame(gid);
@@ -1045,7 +1077,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
             +           '<input type="number" min="1" max="12" style="width:70px" data-game="' + g.id + '"'
             +             ' data-field="maximum_grade" aria-label="ระดับชั้นสูงสุด — ' + G.esc(g.name) + '" value="' + (g.maximum_grade == null ? '' : g.maximum_grade) + '">'
             +         '</div>'
-            +         '<div class="form-hint">ป.1–6 ใส่ 1–6 · ม.1 ใส่ 7</div>'
+            +         '<div class="form-hint" data-grade-hint-for="' + g.id + '">' + G.esc(gradeHint(g.minimum_grade, g.maximum_grade)) + '</div>'
             +       '</div>'
             +       '<div>'
             +         '<label class="f" style="font-weight:600;color:var(--ink)">เวลาเล่นโดยประมาณ</label>'
@@ -1146,7 +1178,30 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
        ของจริงที่เคยเกิด: หน้าครูภาค 1 แปลงช่องว่างเป็น 0 ⇒ ครูลืมกรอก = เด็กได้ 0 คะแนน
        (KAN1_TO_HUB_2026-08-25_ถอดGeminiแล้ว.md ข้อ 4 · สเปกจาก HUB_TO_CODE_2026-08-25_สเปก3ข้อ.md ข้อ 3) */
     else if (field === 'sort_order') { val = parseInt(el.value, 10); if (isNaN(val)) val = 0; el.value = val; }
-    else if (field === 'minimum_grade' || field === 'maximum_grade' || field === 'play_minutes') {
+    else if (field === 'minimum_grade' || field === 'maximum_grade') {
+      /* [V.1.6.52 · P-CODE-24] ผิดกติกา = ไม่บันทึก · คืนค่าเดิม · บอกเหตุ (เดิมรับเลขอะไรก็ได้ที่ไม่ติดลบ — 0 · 13 · ต่ำสุด > สูงสุด ก็ผ่าน)
+         เทียบกับค่าที่บันทึกแล้วของอีกช่อง (games[]) ไม่ใช่ค่าที่ค้างพิมพ์อยู่ */
+      const g0 = games.find((x) => x.id === id) || {};
+      const raw = el.value.trim();
+      const n = raw === '' ? null : Number(raw);
+      const other = field === 'minimum_grade' ? g0.maximum_grade : g0.minimum_grade;
+      let why = '';
+      if (n !== null && !(Number.isInteger(n) && n >= 1 && n <= 12)) {
+        why = 'ระดับชั้นใส่ได้เฉพาะเลข 1–12 (' + GRADE_RULE + ') — คืนค่าเดิมให้แล้ว';
+      } else if (n !== null && other != null && (field === 'minimum_grade' ? n > other : n < other)) {
+        why = field === 'minimum_grade'
+          ? 'ระดับต่ำสุด (' + n + ') มากกว่าระดับสูงสุดที่บันทึกไว้ (' + other + ') — แก้ช่องหลังคำว่า "ถึง" ก่อน · คืนค่าเดิมให้แล้ว'
+          : 'ระดับสูงสุด (' + n + ') น้อยกว่าระดับต่ำสุดที่บันทึกไว้ (' + other + ') — แก้ช่องแรกก่อน · คืนค่าเดิมให้แล้ว';
+      }
+      if (why) {
+        el.value = g0[field] == null ? '' : g0[field];
+        refreshGradeHint(id);
+        showErr(why);
+        return;
+      }
+      val = n;
+    }
+    else if (field === 'play_minutes') {
       val = parseInt(el.value, 10);
       if (isNaN(val) || val < 0) { val = null; el.value = ''; }
     }

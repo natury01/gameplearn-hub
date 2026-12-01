@@ -102,10 +102,24 @@
     });
   }
 
+  /* [V.1.6.52 · P-CODE-24] ข้อความช่วงชั้น — ตรรกะเดียวกับ gradeRangeText ใน gp-catalog.js
+     (1–6 = ป.1–6 · 7–12 = ม.1–6 · ข้ามช่วง "ป.4–ม.1") นำหน้าด้วย "ชั้น " · เดิมเติม "ป." ทุกตัว ⇒ 7 ขึ้น "ชั้น ป.7"
+     แยกสำเนาไว้ในไฟล์นี้เพราะแผงต้องอยู่ได้ไฟล์เดียว (เกมเอาไปฝังได้) · t_grade52 เทียบกับ gp-catalog.js ทุกคู่ค่า */
+  function gradeNum(v) {
+    if (v == null || v === '') return null;
+    var n = Number(v);
+    return (isFinite(n) && Math.floor(n) === n && n >= 1 && n <= 12) ? n : null;
+  }
+  function gradeName(n) { return n >= 7 ? 'ม.' + (n - 6) : 'ป.' + n; }
   function gradeText(g) {
-    if (!g || (g.minimum_grade == null && g.maximum_grade == null)) return 'ทุกระดับชั้น';
-    if (g.minimum_grade === g.maximum_grade) return 'ชั้น ป.' + g.minimum_grade;
-    return 'ชั้น ป.' + g.minimum_grade + '–' + (g.maximum_grade == null ? '' : g.maximum_grade);
+    var lo = g ? gradeNum(g.minimum_grade) : null, hi = g ? gradeNum(g.maximum_grade) : null;
+    if (lo == null && hi == null) return 'ทุกระดับชั้น';
+    if (lo == null) lo = hi;
+    if (hi == null) hi = lo;
+    if (lo > hi) { var t = lo; lo = hi; hi = t; }
+    if (lo === hi) return 'ชั้น ' + gradeName(lo);
+    var sameBand = (lo <= 6) === (hi <= 6);
+    return 'ชั้น ' + gradeName(lo) + '–' + (sameBand ? String(hi <= 6 ? hi : hi - 6) : gradeName(hi));
   }
 
   function get(cfg, path) {
@@ -269,5 +283,5 @@
       });
   }
 
-  root.GPStandards = { render: render };
+  root.GPStandards = { render: render, gradeText: gradeText };   /* [V.1.6.52] gradeText เปิดไว้ให้ชุดทดสอบเทียบ */
 })(typeof window !== 'undefined' ? window : this);

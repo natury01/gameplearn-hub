@@ -63,11 +63,30 @@
     if (lo >= 7) return 'ม.ต้นขึ้นไป';
     return 'คละระดับชั้น';
   }
-  function gradeText(g) {
-    if (g.minimum_grade == null && g.maximum_grade == null) return 'ทุกระดับชั้น';
-    if (g.minimum_grade === g.maximum_grade) return 'ป.' + g.minimum_grade;
-    return 'ป.' + g.minimum_grade + '–' + (g.maximum_grade == null ? '' : g.maximum_grade);
+  /* [V.1.6.52 · P-CODE-24] ชื่อชั้นจากเลข — ตัวแปลงเดียวกับชิปกรอง (gradeLabel ข้างล่างคือฟังก์ชันนี้)
+     1–6 = ป.1–6 · 7–12 = ม.1–6 (หน้าผู้ดูแลบอกว่า "ม.1 ใส่ 7") */
+  function gradeName(n) { n = Number(n); return n >= 7 ? 'ม.' + (n - 6) : 'ป.' + n; }
+  /* เลขชั้นที่ใช้ได้ = จำนวนเต็ม 1–12 · อย่างอื่น (ว่าง · 0 · 13 · ติดลบ · ทศนิยม) ถือว่าไม่ได้ระบุ */
+  function gradeNum(v) {
+    if (v == null || v === '') return null;
+    const n = Number(v);
+    return Number.isInteger(n) && n >= 1 && n <= 12 ? n : null;
   }
+  /* ข้อความช่วงชั้นบนการ์ด — เดิมเติม "ป." หน้าเลขทุกตัว ⇒ ใส่ 1 ถึง 7 (ม.1) ขึ้น "ป.1–7" (ครูแจ้ง 30 พ.ย.)
+     ค่าเท่ากัน → "ม.1" · ช่วงเดียวกัน → "ป.4–6" / "ม.1–3" · ข้ามช่วง → "ป.4–ม.1"
+     มีค่าเดียว → ชั้นนั้น · ไม่มี/ใช้ไม่ได้ → "ทุกระดับชั้น" · ใส่กลับด้าน (6 ถึง 4) → เรียงให้
+     ⚠️ gp-standards-panel.js มีสำเนาตรรกะนี้ (ไฟล์นั้นต้องอยู่ได้ไฟล์เดียว) — t_grade52 เทียบสองที่ทุกคู่ค่า */
+  function gradeRangeText(min, max) {
+    let lo = gradeNum(min), hi = gradeNum(max);
+    if (lo == null && hi == null) return 'ทุกระดับชั้น';
+    if (lo == null) lo = hi;
+    if (hi == null) hi = lo;
+    if (lo > hi) { const t = lo; lo = hi; hi = t; }
+    if (lo === hi) return gradeName(lo);
+    const sameBand = (lo <= 6) === (hi <= 6);
+    return gradeName(lo) + '–' + (sameBand ? String(hi <= 6 ? hi : hi - 6) : gradeName(hi));
+  }
+  function gradeText(g) { return gradeRangeText(g.minimum_grade, g.maximum_grade); }
 
   /* เวลาเล่น — เก็บเป็นนาทีเสมอ แต่แสดงให้อ่านง่าย
      ต่ำกว่า 1 ชม. บอกเป็นนาที · ตั้งแต่ 1 ชม. ขึ้นไปบอกเป็นชั่วโมง
@@ -176,7 +195,7 @@
     for (let i = a; i <= b; i++) out.push(String(i));
     return out;
   }
-  const gradeLabel = (n) => (Number(n) >= 7 ? 'ม.' + (Number(n) - 6) : 'ป.' + n);
+  const gradeLabel = gradeName;   /* [V.1.6.52] ตัวเดียวกับข้อความบนการ์ด — ผลเท่าเดิมทุกค่า 1–12 */
 
   const DIMENSIONS = [
     { key: 'grade',       label: 'ระดับชั้น', ui: 'chips',
@@ -267,5 +286,5 @@
     GENRE_ICON, GENRE_TH, STATUS_TH, CBE_TOTAL, ALL6,
     COMP_FULL, SUBJ_FULL, COMP_SHORT, SUBJ_SHORT,
     subjectNames, competencyNames,
-    gradeBand, gradeText, gradeList, gradeLabel, playTime };
+    gradeBand, gradeText, gradeRangeText, gradeNum, gradeList, gradeLabel, playTime };
 })();

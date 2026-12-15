@@ -51,8 +51,8 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     <div class="err-box" id="gate-err" role="alert" style="margin-bottom:14px;text-align:left"></div>
     <button class="btn btn-primary btn-lg" id="login">เข้าสู่ระบบด้วย Google</button>
     <div class="panel-note" style="text-align:left">
-      ยังไม่ได้เป็นผู้ดูแล? รัน <code>22_ADMIN_SETUP.sql</code> ใน Supabase
-      แล้วเข้าสู่ระบบด้วยอีเมลที่ลงทะเบียนไว้
+      ยังไม่ได้เป็นผู้ดูแล? แจ้งผู้ดูแลระบบให้เพิ่มอีเมล Google ของคุณในรายชื่อผู้ดูแล
+      แล้วเข้าสู่ระบบใหม่
     </div>
   </div>
 
@@ -68,6 +68,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
         <button class="tab" role="tab" data-tab="brand"    aria-selected="true">🎨 แบรนด์และหน้าเว็บ</button>
         <button class="tab" role="tab" data-tab="support"  aria-selected="false">💙 หน้าสนับสนุน</button>
         <button class="tab" role="tab" data-tab="games"    aria-selected="false">🎮 ทะเบียนเกม</button>
+        <button class="tab" role="tab" data-tab="programs" aria-selected="false">🧩 ระบบอื่น ๆ</button>
         <button class="tab" role="tab" data-tab="inbox"    aria-selected="false">💬 กล่องข้อความ <span id="inbox-badge"></span></button>
         <button class="tab" role="tab" data-tab="rooms"    aria-selected="false">🏫 ห้องเรียนทั้งระบบ</button>
         <button class="tab" role="tab" data-tab="stats"    aria-selected="false">📈 สถิติการใช้งาน</button>
@@ -118,6 +119,9 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
         <div id="announce-fields"></div>
       </div>
     </section>
+
+    <!-- ---------- [V.1.6.53] ระบบอื่น ๆ (js/gp-programs-admin.js · ฐาน 116) ---------- -->
+    <section class="panel hidden" id="panel-programs"></section>
 
     <!-- ---------- สนับสนุน ---------- -->
     <section class="panel hidden" id="panel-support">
@@ -232,6 +236,8 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
 
 <script src="js/config.js"></script>
 <script src="js/gp-core.js"></script>
+<script src="js/gp-program.js"></script>
+<script src="js/gp-programs-admin.js"></script>
 <script src="js/gp-brand.js"></script>
 <!-- ชื่อกลุ่มสาระ/สมรรถนะเก็บไว้ที่เดียวใน gp-catalog.js — หน้านี้ใช้ชุดเดียวกับหน้าที่ครูเห็น -->
 <script src="js/gp-catalog.js"></script>
@@ -517,7 +523,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
            + 'ค่าที่แก้ค้างไว้จะยังอยู่ในช่อง แต่ยังไม่ถูกบันทึก';
     }
     if (/permission|denied|row-level|RLS|42501/i.test(raw) || String(e && e.code) === '42501') {
-      return 'ไม่มีสิทธิ์บันทึก — ให้รัน 22_ADMIN_SETUP.sql แล้วเข้าสู่ระบบด้วยอีเมลผู้ดูแล';
+      return 'ไม่มีสิทธิ์บันทึก — บัญชีนี้อาจไม่ใช่ผู้ดูแลระบบ ลองออกจากระบบแล้วเข้าใหม่ด้วยอีเมลผู้ดูแล';
     }
     return 'บันทึกไม่สำเร็จ: ' + m + (extra ? ' — ' + extra : '');
   }
@@ -650,7 +656,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     } catch (e) {
       if (stat) stat.textContent = '';
       showErr('อัปโหลดไม่สำเร็จ: ' + e.message
-        + ' — ถ้ายังไม่ได้สร้างที่เก็บรูป ให้รัน 22_ADMIN_SETUP.sql ส่วนที่ 4 '
+        + ' — ลองใหม่อีกครั้ง '
         + 'หรือใช้วิธีวาง URL รูปเองแทน');
     } finally { inp.value = ''; }
   });
@@ -1295,7 +1301,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     } catch (e) {
       if (stat) stat.textContent = '';
       showErr('อัปโหลดรูปปกไม่สำเร็จ: ' + e.message
-        + ' — ถ้ายังไม่ได้สร้างที่เก็บรูป ให้รัน 22_ADMIN_SETUP.sql ส่วนที่ 4');
+        + ' — ลองใหม่อีกครั้ง');
     } finally { inp.value = ''; }
   });
 
@@ -1380,11 +1386,12 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     Array.prototype.forEach.call(this.querySelectorAll('.tab'), function (x) {
       x.setAttribute('aria-selected', x === t ? 'true' : 'false');
     });
-    ['brand', 'support', 'games', 'inbox', 'contact', 'rooms', 'stats'].forEach(function (p) {
+    ['brand', 'support', 'games', 'programs', 'inbox', 'contact', 'rooms', 'stats'].forEach(function (p) {
       $('panel-' + p).classList.toggle('hidden', p !== name);
     });
     if (name === 'rooms') loadRooms();
     if (name === 'stats') loadStats();
+    if (name === 'programs') window.GPProgAdmin.open($('panel-programs'));
   });
 
   /* ============ ห้องเรียนทั้งระบบ (ผู้ดูแล · อ่านอย่างเดียว) ============

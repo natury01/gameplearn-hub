@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบอื่น ๆ — เกมเพลิน (GamePlearn)</title>
+<meta name="description" content="รายละเอียดและวิธีใช้ระบบหรือโปรแกรมในหมวด &quot;ระบบอื่น ๆ&quot; ของเกมเพลิน">
+<meta name="theme-color" content="#2a78d6">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>/* ตั้งธีมก่อนวาดหน้า กันจอกะพริบ · คีย์ gp_theme จองไว้ให้แพลตฟอร์ม */
+try{var _t=JSON.parse(localStorage.getItem('gp_theme')||'{}');
+var d=document.documentElement;d.dataset.theme=_t.m||_t.dm||'light';d.dataset.skin=_t.s||_t.ds||'playful';}
+catch(e){document.documentElement.dataset.theme='light';}</script>
+<link rel="stylesheet" href="css/gp.css">
+</head>
+<body>
+<a class="skip-link" href="#content">ข้ามไปเนื้อหาหลัก</a>
+<div class="wrap">
+
+  <header class="topbar" role="banner">
+    <a class="brand" href="./" style="color:inherit;text-decoration:none">
+      <span class="logo">ก</span>
+      <span class="bname"><span class="th" id="brand-th">เกมเพลิน</span><span class="en">GamePlearn</span></span>
+    </a>
+    <div class="sp"></div>
+    <nav class="navlinks" aria-label="เมนูหลัก">
+      <!-- [V.1.6.12] เมนูหลักชุดเดียวกันทุกหน้า 6 รายการ · ลำดับเดียวกันทุกหน้า
+           เลิกใช้คำว่า "Dashboard" ทั้งเว็บ — เดิมคำเดียวใช้ 3 ความหมาย
+           "ผลการเรียนรู้" = ข้อมูลของทุกคน (ไม่ต้องล็อกอิน) · "ห้องเรียนของฉัน" = ของครูคนนั้น -->
+      <a class="btn btn-primary" id="new-room-btn" href="teacher.html#/rooms">🏫 สร้างห้องเรียน</a>
+      <a href="index.html#games">🎮 เกม</a>
+      <a href="dashboard.html">📊 ผลการเรียนรู้</a>
+      <a href="teacher.html">🏫 ห้องเรียนของฉัน</a>
+      <a href="standards.html">📐 มาตรฐาน</a>
+      <a href="support.html">สนับสนุน</a>
+      <a href="contact.html">ติดต่อ</a>
+</nav>
+    <a class="btn" id="auth-btn" href="teacher.html">👩‍🏫 เข้าสู่ระบบครู</a>
+  </header>
+
+  <main id="content">
+  <!-- [V.1.6.53] หน้ารายละเอียดของ "ระบบอื่น ๆ" — program.html?p=<รหัส>
+       ข้อมูลจากฐาน (rpc_program · ฐานคิดเองว่าผู้ใช้คนนี้ดูได้ไหม) · ทุกข้อความใส่ด้วย textContent
+       ลิงก์ที่พาออกนอกเว็บมีกล่องบอกก่อนออก (js/gp-program.js) -->
+  <div class="crumb prog-crumb"><a href="./">หน้าแรก</a> › <a href="./#programs">ระบบอื่น ๆ</a> › <span id="crumb-name">…</span></div>
+  <div id="prog" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
+  </main>
+
+
+  <footer class="sitefoot">
+    <div class="col">
+      <b>เกมเพลิน (GamePlearn)</b>
+      <span id="foot-slogan">Game On. Learn Beyond.</span>
+    </div>
+    <div class="col">
+      <b>เมนู</b>
+      <a href="./#games">เกมทั้งหมด</a>
+      <a href="teacher.html">สำหรับครู</a>
+      <a href="support.html">สนับสนุนเรา</a>
+    </div>
+    <div class="col">
+      <b>ช่วยเหลือ</b>
+      <a href="contact.html">ติดต่อ</a>
+      <a href="contact.html#faq">คำถามที่พบบ่อย</a>
+      <a href="admin.html">ผู้ดูแลระบบ</a>
+    </div>
+  </footer>
+<script src="js/config.js"></script>
+<script src="js/gp-core.js"></script>
+<script src="js/gp-brand.js"></script>
+<script src="js/gp-program.js"></script>
+<script>
+(function () {
+  'use strict';
+  const P = window.GPProg, el = P.el, box = document.getElementById('prog');
+  const code = new URLSearchParams(location.search).get('p') || '';
+
+  function sec(title, id) {
+    const s = el('section', 'card prog-sec');
+    if (id) s.id = id;
+    s.appendChild(el('h2', '', title));
+    return s;
+  }
+  /* ข้อความหลายบรรทัด: เว้นบรรทัดว่าง = ย่อหน้าใหม่ · ขึ้นบรรทัด = ขึ้นบรรทัด (ไม่ตีความเป็น HTML) */
+  function paras(t) {
+    const d = el('div', 'prog-body');
+    String(t || '').split(/\n{2,}/).forEach(function (para) {
+      if (!para.trim()) return;
+      const p = el('p');
+      para.split('\n').forEach(function (ln, i) { if (i) p.appendChild(el('br')); p.appendChild(document.createTextNode(ln)); });
+      d.appendChild(p);
+    });
+    return d;
+  }
+  function notFound() {
+    box.textContent = '';
+    const c = el('div', 'card');
+    c.appendChild(el('h1', '', 'ไม่พบหน้านี้'));
+    c.appendChild(el('p', 'muted', 'รายการนี้อาจถูกซ่อน ย้าย หรือเปิดให้เฉพาะครูที่เข้าสู่ระบบ'));
+    const a = el('a', 'btn btn-primary', 'กลับไปหน้า ระบบอื่น ๆ'); a.href = './#programs';
+    c.appendChild(a);
+    box.appendChild(c);
+    document.getElementById('crumb-name').textContent = 'ไม่พบหน้านี้';
+  }
+
+  function draw(p) {
+    const d = p.detail || {};
+    document.title = p.name + ' — เกมเพลิน (GamePlearn)';
+    document.getElementById('crumb-name').textContent = p.name;
+    box.textContent = '';
+
+    /* ส่วนหัว: ภาพปก · ชื่อ · ใช้ทำอะไร · ปุ่มหลัก */
+    const hero = el('section', 'prog-hero');
+    const cov = el('div', 'prog-cover');
+    const src = p.cover && P.imgSrc(p.cover.src);
+    if (src) { const im = el('img'); im.src = src; im.alt = p.cover.alt || ''; cov.appendChild(im); }
+    else { const s = el('span', '', p.emoji || '🧩'); s.setAttribute('aria-hidden', 'true'); cov.appendChild(s); }
+    hero.appendChild(cov);
+    const hd = el('div', 'prog-head');
+    if (p.see === 'tea') hd.appendChild(el('span', 'prog-badge', 'สำหรับครูที่เข้าสู่ระบบ'));
+    else if (p.see === 'hid') hd.appendChild(el('span', 'prog-badge', 'ตัวอย่าง — ยังไม่ขึ้นเว็บ (ผู้ดูแลเท่านั้นที่เห็น)'));
+    hd.appendChild(el('h1', '', p.name));
+    hd.appendChild(paras(p.summary)).className = 'prog-sum';
+    const act = el('div', 'prog-act');
+    const c = P.kindOf(p.url);
+    const dls = (d.downloads || []).filter(function (x) { return P.kindOf(x.url); });
+    if (c && c.kind === 'own') act.appendChild(P.linkBtn(c, 'เปิดใช้งาน', 'btn btn-primary btn-lg'));
+    else if (c) act.appendChild(P.linkBtn(c, 'เปิดเว็บ ↗', 'btn btn-primary btn-lg'));
+    if (dls.length === 1) act.appendChild(P.linkBtn(P.kindOf(dls[0].url), 'ดาวน์โหลด ⬇', c ? 'btn btn-lg' : 'btn btn-primary btn-lg'));
+    else if (dls.length > 1) { const a = el('a', c ? 'btn btn-lg' : 'btn btn-primary btn-lg', 'ดาวน์โหลด ⬇'); a.href = '#dl'; act.appendChild(a); }
+    if (c && c.kind === 'ext') hd.appendChild(el('p', 'muted small', '↗ เปิดที่ ' + (c.site ? c.site + ' · ' : '') + c.host));
+    hd.appendChild(act);
+    hero.appendChild(hd);
+    box.appendChild(hero);
+
+    if (d.body) { const s = sec('รายละเอียดโปรแกรม'); s.appendChild(paras(d.body)); box.appendChild(s); }
+
+    const imgs = (d.images || []).map(function (m) { return { src: P.imgSrc(m.src), alt: m.alt }; }).filter(function (m) { return m.src; });
+    if (imgs.length > 1 || (imgs.length === 1 && !src)) {
+      const s = sec('ภาพตัวอย่าง');
+      const g = el('div', 'prog-pics');
+      imgs.forEach(function (m) {
+        const f = el('figure'); const a = el('a'); a.href = m.src; a.target = '_blank'; a.rel = 'noopener';
+        const im = el('img'); im.src = m.src; im.alt = m.alt || ''; im.loading = 'lazy'; a.appendChild(im); f.appendChild(a);
+        if (m.alt) f.appendChild(el('figcaption', '', m.alt));
+        g.appendChild(f);
+      });
+      s.appendChild(g); box.appendChild(s);
+    }
+
+    const vids = (d.videos || []).filter(function (v) { return P.kindOf(v.url); });
+    if (vids.length) {
+      const s = sec('วิดีโอ');
+      const ul = el('ul', 'prog-links');
+      vids.forEach(function (v) {
+        const k = P.kindOf(v.url), li = el('li'), t = el('div', 't');
+        t.appendChild(el('b', '', '▶ ' + (v.title || 'วิดีโอ')));
+        t.appendChild(el('span', '', k.site || k.host));
+        li.appendChild(t); li.appendChild(P.linkBtn(k, 'ดูวิดีโอ ↗', 'btn', v.title || 'วิดีโอ'));
+        ul.appendChild(li);
+      });
+      s.appendChild(ul); box.appendChild(s);
+    }
+
+    if (dls.length) {
+      const s = sec('ดาวน์โหลด', 'dl');
+      const ul = el('ul', 'prog-links');
+      dls.forEach(function (x) {
+        const k = P.kindOf(x.url), li = el('li'), t = el('div', 't');
+        t.appendChild(el('b', '', x.label));
+        t.appendChild(el('span', '', (x.note ? x.note + ' · ' : '') + 'ไฟล์อยู่ที่ ' + (k.site || k.host)));
+        li.appendChild(t); li.appendChild(P.linkBtn(k, 'ดาวน์โหลด ⬇', 'btn', x.label));
+        ul.appendChild(li);
+      });
+      s.appendChild(ul); box.appendChild(s);
+    }
+
+    (d.more || []).forEach(function (m) {
+      const s = sec(m.h);
+      s.appendChild(paras(m.t));
+      box.appendChild(s);
+    });
+
+    /* แชร์หน้านี้ */
+    const sh = sec('แชร์หน้านี้');
+    sh.classList.add('prog-share');
+    const link = location.origin + location.pathname + '?p=' + encodeURIComponent(p.code);
+    const u = el('p', '', link); u.id = 'prog-url'; sh.appendChild(u);
+    const b = el('button', 'btn', '🔗 คัดลอกลิงก์'); b.type = 'button';
+    const out = el('span', 'muted small', ''); out.setAttribute('role', 'status');
+    b.addEventListener('click', function () {
+      function pick() { const r = document.createRange(); r.selectNodeContents(u); const g = getSelection(); g.removeAllRanges(); g.addRange(r); out.textContent = ' เลือกลิงก์ให้แล้ว กดคัดลอกได้เลย'; }
+      if (!navigator.clipboard || !navigator.clipboard.writeText) { pick(); return; }
+      navigator.clipboard.writeText(link).then(function () { out.textContent = ' ✓ คัดลอกแล้ว'; setTimeout(function () { out.textContent = ''; }, 2500); }).catch(pick);
+    });
+    sh.appendChild(b); sh.appendChild(out);
+    box.appendChild(sh);
+    if (location.hash === '#dl' && document.getElementById('dl')) document.getElementById('dl').scrollIntoView();
+  }
+
+  if (!/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(code)) { notFound(); return; }
+  P.loadOne(code).then(function (p) {
+    if (!p || !p.name) { notFound(); return; }
+    draw(p);
+  }).catch(function () {
+    box.textContent = '';
+    const e = el('div', 'err-box on', 'โหลดข้อมูลไม่สำเร็จ — ตรวจอินเทอร์เน็ตแล้วรีเฟรชหน้านี้');
+    e.setAttribute('role', 'alert'); box.appendChild(e);
+  });
+})();
+</script>
+</body>
+</html>

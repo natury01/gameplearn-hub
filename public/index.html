@@ -114,6 +114,16 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     <div class="card sk-card" aria-hidden="true"><div class="sk sk-cover"></div><div class="sk-body"><div class="sk sk-line w85"></div><div class="sk sk-line w60"></div></div></div>
   </div>
 
+  <!-- ==================== [V.1.6.53] ระบบอื่น ๆ ====================
+       คำครู 15 ธ.ค. 2569: 'ทำให้เว็บ อัป "ระบบอื่น ๆ" ได้ก่อนได้ไหม ฉันมีโปรแกรมที่ต้องรีบแชร์'
+       คำครู 15 ธ.ค. ~16:4x: ระบบแยกให้ผู้ดูแลเพิ่มเองในหน้าผู้ดูแล · ระบบของเกมเพลิน (เกียรติบัตร) กดแล้วใช้ได้เลย
+       รายการมาจากฐาน (rpc_programs · ไฟล์ SQL 116 · ฐานคิดว่าใครเห็นอะไร) · อ่านฐานไม่ได้ = ระบบเกียรติบัตรอย่างเดียว
+       ไม่ใช่เกม: ไม่อยู่ในตัวกรอง ตัวเลือกเกมของห้อง และท่อคะแนน -->
+  <section id="programs" class="hidden" aria-labelledby="programs-h">
+    <h2 class="section-title" id="programs-h">🧩 ระบบอื่น ๆ <span class="sub">ระบบและโปรแกรมที่ไม่ใช่เกม</span></h2>
+    <div id="programs-list" class="grid cols-3"></div>
+  </section>
+
   <!-- บล็อก "สำหรับคุณครู" 4 การ์ด เคยอยู่ตรงนี้ — ครูสั่งให้เอาออก
        ทั้ง 4 ใบชี้ไปที่เดียวกับเมนูบนแถบหัวเว็บทุกใบ (Dashboard · สร้างห้อง · มาตรฐาน · แจ้งปัญหา)
        จึงเป็นแค่ระยะทางที่ครูต้องเลื่อนผ่านก่อนถึงปลายหน้า ไม่ได้พาไปไหนใหม่
@@ -152,6 +162,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
 <script src="js/gp-brand.js"></script>
 <script src="js/gp-tour.js"></script>
 <script src="js/gp-catalog.js"></script>
+<script src="js/gp-program.js"></script>
 <script>
 (function () {
   const C = window.GP_CONFIG, G = window.GP, K = window.GPCatalog, SL = window.GP_SLOGAN;
@@ -644,6 +655,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     renderFeatured();
     renderList();
     drawn = true;
+    toPrograms();
 
     if (SOURCE === 'basic') {
       const n = $('basic-note');
@@ -657,6 +669,23 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     b.classList.add('on');
     $('cat').innerHTML = '';
   });
+
+  /* ================= [V.1.6.53] ระบบอื่น ๆ =================
+     อ่านจากฐานแยกจากแคตตาล็อกเกมทั้งหมด — เกมโหลดไม่ขึ้น หมวดนี้ก็ยังอยู่ (และกลับกัน)
+     การ์ดสร้างด้วย GPProg.card (textContent ทั้งหมด) · ปุ่มเว็บภายนอกมีกล่องบอกก่อนออก */
+  window.GPProg.load().then(function (r) {
+    const box = $('programs-list');
+    box.textContent = '';
+    r.list.forEach(function (p) { box.appendChild(window.GPProg.card(p)); });
+    $('programs').classList.toggle('hidden', !r.list.length);
+    toPrograms();
+  });
+  /* มาด้วยลิงก์ …/#programs — ตอนเบราว์เซอร์หาจุดนี้หมวดยังซ่อนอยู่ และการ์ดเกมข้างบนยังโหลดไม่เสร็จ
+     จึงเลื่อนให้เองสองครั้ง: ตอนวาดหมวด และตอนการ์ดเกมมาแล้ว (ผู้ใช้เลื่อนเองไปแล้ว = ไม่ดึงกลับ) */
+  function toPrograms() {
+    if (location.hash === '#programs' && !toPrograms.moved) $('programs').scrollIntoView();
+  }
+  ['wheel', 'touchmove', 'keydown'].forEach((t) => addEventListener(t, () => { toPrograms.moved = true; }, { passive: true, once: true }));
 
   /* ================= เหตุการณ์ตัวกรอง ================= */
   /* Dropdown ของมิติที่โต (ชุดเกม · หัวข้อ) — ไม่ต้อง renderFilters ซ้ำ

@@ -30,8 +30,16 @@
 #   ⚠️ แหล่งภาพใหม่ (เช่นย้ายเกมไปโดเมนอื่น · ที่เก็บใหม่) ต้องเพิ่มที่บรรทัดนี้ก่อน ไม่งั้นภาพหายเงียบ
 #      ชุด test/t_csp51.mjs ล็อกไว้ทั้งสองทาง (ภาพจริงต้องขึ้น · ภาพจากที่อื่นต้องไม่ถูกขอเลย)
 
+#
+# ⭐ V.1.6.54 (รบ-1 · คำครู 16 ธ.ค. "ลิงก์วิดีโอ ควรกดดูได้ผ่านเว็บเลย") — เพิ่ม frame-src โดเมนเดียว
+#   เดิมไม่มี frame-src ⇒ ใช้ default-src 'self' = ฝังกรอบได้เฉพาะหน้าของตัวเอง
+#   ใหม่: 'self' (คงเดิม — หน้าครูใช้กรอบซ่อนของหน้าเกม/หน้าพิมพ์) + https://www.youtube-nocookie.com (โหมดเพิ่มความเป็นส่วนตัวของ YouTube) — ไม่มีโดเมนอื่น
+#   ต้องแก้ที่กฎราก /* เพราะกฎรายพาธ "ต่อท้าย" ไม่ใช่ "แทนที่" (ได้ CSP สองหัว เบราว์เซอร์บังคับทั้งคู่ — ใบ 7 ธ.ค. §๕)
+#   ผลต่อหน้าอื่น: ไม่มีหน้าไหนสร้างกรอบนอกจาก program.html ตอนผู้ใช้กดเล่น · img-src ไม่แตะ (ไม่ดึงภาพปกของ YouTube)
+#   ชุด test/t_csp51.mjs + t_prog53.mjs ล็อกไว้ (กรอบจากโดเมนอื่นต้องถูกกัน)
+
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://janoonnhzpwjnxqjvswt.supabase.co/storage/v1/object/public/brand/; connect-src 'self' https://janoonnhzpwjnxqjvswt.supabase.co; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://janoonnhzpwjnxqjvswt.supabase.co/storage/v1/object/public/brand/; connect-src 'self' https://janoonnhzpwjnxqjvswt.supabase.co; frame-src 'self' https://www.youtube-nocookie.com; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: SAMEORIGIN
   Referrer-Policy: strict-origin-when-cross-origin

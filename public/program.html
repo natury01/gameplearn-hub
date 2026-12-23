@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ระบบอื่น ๆ — เกมเพลิน (GamePlearn)</title>
-<meta name="description" content="รายละเอียดและวิธีใช้ระบบหรือโปรแกรมในหมวด &quot;ระบบอื่น ๆ&quot; ของเกมเพลิน">
+<title>ระบบและโปรแกรม — เกมเพลิน (GamePlearn)</title>
+<meta name="description" content="รายละเอียดและวิธีใช้ระบบหรือโปรแกรมในหมวด &quot;ระบบและโปรแกรม&quot; ของเกมเพลิน">
 <meta name="theme-color" content="#2a78d6">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <script>/* ตั้งธีมก่อนวาดหน้า กันจอกะพริบ · คีย์ gp_theme จองไว้ให้แพลตฟอร์ม */
@@ -29,6 +29,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
            "ผลการเรียนรู้" = ข้อมูลของทุกคน (ไม่ต้องล็อกอิน) · "ห้องเรียนของฉัน" = ของครูคนนั้น -->
       <a class="btn btn-primary" id="new-room-btn" href="teacher.html#/rooms">🏫 สร้างห้องเรียน</a>
       <a href="index.html#games">🎮 เกม</a>
+      <a href="index.html#programs" class="on" aria-current="page">🧰 ระบบและโปรแกรม</a>
       <a href="dashboard.html">📊 ผลการเรียนรู้</a>
       <a href="teacher.html">🏫 ห้องเรียนของฉัน</a>
       <a href="standards.html">📐 มาตรฐาน</a>
@@ -42,7 +43,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
   <!-- [V.1.6.53] หน้ารายละเอียดของ "ระบบอื่น ๆ" — program.html?p=<รหัส>
        ข้อมูลจากฐาน (rpc_program · ฐานคิดเองว่าผู้ใช้คนนี้ดูได้ไหม) · ทุกข้อความใส่ด้วย textContent
        ลิงก์ที่พาออกนอกเว็บมีกล่องบอกก่อนออก (js/gp-program.js) -->
-  <div class="crumb prog-crumb"><a href="./">หน้าแรก</a> › <a href="./#programs">ระบบอื่น ๆ</a> › <span id="crumb-name">…</span></div>
+  <div class="crumb prog-crumb"><a href="./">หน้าแรก</a> › <a href="./#programs">ระบบและโปรแกรม</a> › <span id="crumb-name">…</span></div>
   <div id="prog" aria-live="polite"><p class="muted">กำลังโหลด…</p></div>
   </main>
 
@@ -81,23 +82,25 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
     s.appendChild(el('h2', '', title));
     return s;
   }
-  /* ข้อความหลายบรรทัด: เว้นบรรทัดว่าง = ย่อหน้าใหม่ · ขึ้นบรรทัด = ขึ้นบรรทัด (ไม่ตีความเป็น HTML) */
-  function paras(t) {
-    const d = el('div', 'prog-body');
-    String(t || '').split(/\n{2,}/).forEach(function (para) {
-      if (!para.trim()) return;
-      const p = el('p');
-      para.split('\n').forEach(function (ln, i) { if (i) p.appendChild(el('br')); p.appendChild(document.createTextNode(ln)); });
-      d.appendChild(p);
-    });
-    return d;
+  /* ข้อความหลายบรรทัด: ย่อหน้า · รายการ · ตัวหนา · ลิงก์ที่กดได้ (GPProg.rich · ไม่ตีความ HTML) */
+  function paras(t) { return P.rich(t); }
+  /* รหัสวิดีโอ YouTube จากลิงก์ที่ผ่านกติกาลิงก์แล้ว · ไม่ใช่ YouTube หรือรหัสผิดรูป = null */
+  function ytId(u) {
+    let x; try { x = new URL(u); } catch (e) { return null; }
+    const h = x.hostname.replace(/^(www\.|m\.)/, ''); let id = null;
+    if (h === 'youtu.be') id = x.pathname.slice(1).split('/')[0];
+    else if (h === 'youtube.com' || h === 'youtube-nocookie.com') {
+      if (x.pathname === '/watch') id = x.searchParams.get('v');
+      else { const m = /^\/(shorts|embed|live)\/([^/?#]+)/.exec(x.pathname); if (m) id = m[2]; }
+    }
+    return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? id : null;
   }
   function notFound() {
     box.textContent = '';
     const c = el('div', 'card');
     c.appendChild(el('h1', '', 'ไม่พบหน้านี้'));
     c.appendChild(el('p', 'muted', 'รายการนี้อาจถูกซ่อน ย้าย หรือเปิดให้เฉพาะครูที่เข้าสู่ระบบ'));
-    const a = el('a', 'btn btn-primary', 'กลับไปหน้า ระบบอื่น ๆ'); a.href = './#programs';
+    const a = el('a', 'btn btn-primary', 'กลับไปหน้า ระบบและโปรแกรม'); a.href = './#programs';
     c.appendChild(a);
     box.appendChild(c);
     document.getElementById('crumb-name').textContent = 'ไม่พบหน้านี้';
@@ -148,18 +151,52 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
       s.appendChild(g); box.appendChild(s);
     }
 
+    /* [V.1.6.54 · รบ-1] วิดีโอ YouTube เล่นในหน้า — โหลดเครื่องเล่นเมื่อกดเท่านั้น (ไม่โหลดอะไรของ YouTube ก่อนกด)
+       ใช้โดเมน youtube-nocookie.com (โหมดเพิ่มความเป็นส่วนตัว) · CSP frame-src อนุญาตโดเมนนี้โดเมนเดียว
+       เว็บวิดีโออื่น = ปุ่มลิงก์ผ่านกล่องบอกก่อนออกเหมือนเดิม */
     const vids = (d.videos || []).filter(function (v) { return P.kindOf(v.url); });
     if (vids.length) {
       const s = sec('วิดีโอ');
-      const ul = el('ul', 'prog-links');
-      vids.forEach(function (v) {
-        const k = P.kindOf(v.url), li = el('li'), t = el('div', 't');
-        t.appendChild(el('b', '', '▶ ' + (v.title || 'วิดีโอ')));
-        t.appendChild(el('span', '', k.site || k.host));
-        li.appendChild(t); li.appendChild(P.linkBtn(k, 'ดูวิดีโอ ↗', 'btn', v.title || 'วิดีโอ'));
-        ul.appendChild(li);
-      });
-      s.appendChild(ul); box.appendChild(s);
+      const yt = vids.filter(function (v) { return ytId(v.url); }), other = vids.filter(function (v) { return !ytId(v.url); });
+      if (yt.length) {
+        const g = el('div', 'prog-vids');
+        yt.forEach(function (v) {
+          const id = ytId(v.url), f = el('figure', 'prog-vid-box'), vbox = el('div', 'prog-vid-frame');
+          const b = el('button', 'prog-vid-play'); b.type = 'button';
+          b.setAttribute('aria-label', 'เล่นวิดีโอ ' + (v.title || ''));
+          b.appendChild(el('span', 'pi', '▶'));
+          b.appendChild(el('span', 'pt', v.title || 'วิดีโอ'));
+          b.appendChild(el('span', 'pn', 'กดเพื่อเล่นในหน้านี้ · YouTube'));
+          b.addEventListener('click', function () {
+            const fr = document.createElement('iframe');
+            fr.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0';
+            fr.title = v.title || 'วิดีโอ';
+            fr.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; /* [V.1.6.55 · AUDIT 19 ธ.ค.] สิทธิ์น้อยที่สุดที่เล่นได้ */
+            fr.referrerPolicy = 'strict-origin-when-cross-origin';
+            fr.allowFullscreen = true;
+            vbox.replaceChildren(fr);
+            fr.focus();
+          });
+          vbox.appendChild(b); f.appendChild(vbox);
+          const cap = el('figcaption');
+          cap.appendChild(P.linkBtn(P.kindOf(v.url), 'เปิดใน YouTube ↗', 'prog-link'));
+          f.appendChild(cap);
+          g.appendChild(f);
+        });
+        s.appendChild(g);
+      }
+      if (other.length) {
+        const ul = el('ul', 'prog-links');
+        other.forEach(function (v) {
+          const k = P.kindOf(v.url), li = el('li'), t = el('div', 't');
+          t.appendChild(el('b', '', '▶ ' + (v.title || 'วิดีโอ')));
+          t.appendChild(el('span', '', k.site || k.host));
+          li.appendChild(t); li.appendChild(P.linkBtn(k, 'ดูวิดีโอ ↗', 'btn', v.title || 'วิดีโอ'));
+          ul.appendChild(li);
+        });
+        s.appendChild(ul);
+      }
+      box.appendChild(s);
     }
 
     if (dls.length) {
@@ -177,6 +214,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
 
     (d.more || []).forEach(function (m) {
       const s = sec(m.h);
+      s.classList.add('prog-more');
       s.appendChild(paras(m.t));
       box.appendChild(s);
     });

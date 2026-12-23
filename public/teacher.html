@@ -27,6 +27,7 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
       <!-- [V.1.6.12] หน้านี้ไม่ใส่ปุ่ม "สร้างห้องเรียน" ซ้ำ — ตัวหน้าเองคือที่สร้างห้องอยู่แล้ว
            (เจตนาเดิมของหน้านี้ก็ไม่ใส่ · ใส่ซ้ำแล้วหัวเว็บตกบรรทัดบนจอโน้ตบุ๊กด้วย) -->
       <a href="index.html#games">🎮 เกม</a>
+      <a href="index.html#programs">🧰 ระบบและโปรแกรม</a>
       <a href="dashboard.html">📊 ผลการเรียนรู้</a>
       <a href="teacher.html" class="on" aria-current="page">🏫 ห้องเรียนของฉัน</a>
       <a href="standards.html">📐 มาตรฐาน</a>
@@ -629,9 +630,9 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
        ⚠️ ใช้ soft() ทุกตัว — ฐานที่ยังไม่มีตารางเหล่านี้ต้องไม่ทำให้หน้าครูทั้งหน้าล้ม
           "ยังไม่มีข้อมูลให้เทียบ" กับ "หน้าเว็บพัง" คนละเรื่องกันโดยสิ้นเชิง */
     const [peerRows, selfRows, kruRows] = await Promise.all([
-      getIn('/rest/v1/events?kind=eq.peer&select=student_id,score,created_at,raw', 'student_id', sid, true),
-      getIn('/rest/v1/surveys?kind=eq.self_assessment&select=student_id,payload,created_at&order=created_at.desc', 'student_id', sid, true),
-      getIn('/rest/v1/surveys?kind=eq.kru_assess&select=student_id,payload,created_at&order=created_at.desc', 'student_id', sid, true),
+      getIn('/rest/v1/events?kind=eq.peer&select=student_id,game_id,score,created_at,raw', 'student_id', sid, true),
+      getIn('/rest/v1/surveys?kind=eq.self_assessment&select=student_id,game_id,payload,created_at&order=created_at.desc', 'student_id', sid, true),
+      getIn('/rest/v1/surveys?kind=eq.kru_assess&select=student_id,game_id,payload,created_at&order=created_at.desc', 'student_id', sid, true),
     ]);
     const [progress, evCount] = await Promise.all([
       getIn('/rest/v1/student_game_progress?select=*', 'student_id', sid),
@@ -643,6 +644,39 @@ catch(e){document.documentElement.dataset.theme='light';}</script>
       compDims: compDims || [], achieve: achieve || [], schools: schools || [], has43: has43,
       peer: peerRows || [], selfA: selfRows || [], kru: kruRows || [],
       bossPair: bossPair || [], has106: has106 });
+    hideTestingGames();
+  }
+
+  /* [V.1.6.54 · รบ-6 · คำครู 16 ธ.ค.] เกมที่ผู้ดูแลตั้งเป็น "รุ่นทดสอบ" (หรือสถานะอื่นที่ไม่ใช่ เปิดใช้งาน/ปิดปรับปรุง)
+     ต้องไม่ขึ้นในหน้านี้เลย — แถบเกม · ตารางคะแนน · สมรรถนะ · เทียบเกณฑ์ · ส่งออก · ตั้งค่าห้อง
+     ⛔ ซ่อนเท่านั้น ไม่ลบอะไรในฐาน (ผลของนักเรียนยังอยู่ครบ · เปลี่ยนสถานะกลับ = ขึ้นเหมือนเดิม)
+     ⛔ ไม่แตะตรรกะแยกภาค -p2- — แยกด้วย game_id/game_code/game_name ที่ฐานแยกไว้แล้ว
+     แถวที่ไม่บอกเกมเลย (เก่ามาก) = คงไว้ ไม่เดา */
+  const SHOW_STATUS = ['published', 'maintenance'];
+  function hideTestingGames() {
+    const hid = S.games.filter((g) => !SHOW_STATUS.includes(g.status));
+    if (!hid.length) return;
+    const ids = new Set(hid.map((g) => g.id)), codes = new Set(), names = new Set(hid.map((g) => g.name));
+    /* รหัสเกมของภาค 1 และภาค 2 อาจเหมือนกัน — ซ่อนด้วยรหัสเฉพาะเมื่อไม่มีเกมที่แสดงอยู่ใช้รหัสเดียวกัน */
+    const shownCodes = new Set(S.games.filter((g) => SHOW_STATUS.includes(g.status)).map((g) => g.code));
+    hid.forEach((g) => { if (!shownCodes.has(g.code)) codes.add(g.code); });
+    const keep = (x) => {
+      if (!x) return true;
+      if (x.game_id != null) return !ids.has(x.game_id);
+      if (x.game_code != null) return !codes.has(x.game_code);
+      if (x.game_name != null) return !names.has(x.game_name);
+      return true;
+    };
+    ['cg', 'summary', 'itemSummary', 'itemProfile', 'comp', 'compDims', 'achieve', 'bossPair', 'progress', 'peer', 'selfA', 'kru']
+      .forEach((k) => { if (Array.isArray(S[k])) S[k] = S[k].filter(keep); });
+    /* ป้าย "วัดโดย: …" ของกรอบสมรรถนะ — ตัดชื่อเกมที่ซ่อนออก และนับจำนวนเกมใหม่ */
+    S.coverage = (S.coverage || []).map((c) => {
+      if (!Array.isArray(c.game_names)) return c;
+      const gn = c.game_names.filter((n) => !names.has(n));
+      return Object.assign({}, c, { game_names: gn, games_covering: Math.min(c.games_covering || 0, gn.length) });
+    });
+    S.games = S.games.filter((g) => !ids.has(g.id));
+    S.hiddenGames = hid.length;
   }
 
   const gameById = (id) => S.games.find((g) => g.id === id);

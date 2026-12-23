@@ -41,7 +41,7 @@
     } catch (e) {
       items = null;
       loadErr = (/rpc_admin_programs|PGRST202/.test(String((e && (e.detail || e.code)) || '')) || (e && e.status === 404))
-        ? 'ฐานข้อมูลยังไม่มีส่วนของ "ระบบอื่น ๆ" — ต้องรันไฟล์ SQL 116 ก่อน (ตามใบครูทำ)' : 'โหลดรายการไม่สำเร็จ: ' + errText(e);
+        ? 'ฐานข้อมูลยังไม่มีส่วนของ "ระบบและโปรแกรม" — ต้องรันไฟล์ SQL 116 ก่อน (ตามใบครูทำ)' : 'โหลดรายการไม่สำเร็จ: ' + errText(e);
     }
     drawList();
   }
@@ -52,7 +52,7 @@
     const card = el('div', 'card');
     const top = el('div'); top.style.cssText = 'display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px';
     const tt = el('div'); tt.style.flex = '1 1 260px';
-    tt.appendChild(el('h2', '', 'ระบบอื่น ๆ บนหน้าแรก')).style.cssText = 'margin:0 0 4px;font-size:18px';
+    tt.appendChild(el('h2', '', 'ระบบและโปรแกรม บนหน้าแรก')).style.cssText = 'margin:0 0 4px;font-size:18px';
     tt.appendChild(el('div', 'muted small', 'เรียงตามลำดับนี้ · แก้แล้วหน้าแรกเปลี่ยนทันที ไม่ต้องอัปเว็บใหม่ · ระบบของเกมเพลินกดแล้วเปิดใช้ทันที เว็บภายนอกมีกล่องบอกก่อนออก'));
     top.appendChild(tt);
     if (items) top.appendChild(btn('+ เพิ่มระบบหรือโปรแกรม', 'btn-primary', function () { openForm(null); }));
@@ -273,7 +273,7 @@
     });
     f.appendChild(emo); L.appendChild(f); drawIm();
     /* 6 วิดีโอ */
-    f = field('6 · ลิงก์วิดีโอ', false, 'เช่น YouTube · สูงสุด ' + LIM.videos + ' รายการ');
+    f = field('6 · ลิงก์วิดีโอ', false, 'YouTube เล่นในหน้าเว็บได้เลย · เว็บอื่นเป็นปุ่มลิงก์ · สูงสุด ' + LIM.videos + ' รายการ');
     const vBox = el('div', 'pa-list'); f.appendChild(vBox);
     const drawV = function () {
       vBox.textContent = '';
@@ -290,12 +290,12 @@
     const vAdd = btn('+ เพิ่มลิงก์วิดีโอ', '', function () { d.videos.push({ url: '', title: '' }); drawV(); });
     f.appendChild(vAdd); L.appendChild(f); drawV();
     /* 7 รายละเอียดโปรแกรม */
-    f = field('7 · ข้อความรายละเอียดโปรแกรม', false, 'เว้นบรรทัดว่าง = ขึ้นย่อหน้าใหม่');
+    f = field('7 · ข้อความรายละเอียดโปรแกรม', false, 'เว้นบรรทัดว่าง = ย่อหน้าใหม่ · ขึ้นบรรทัดด้วย "- " = รายการ · **ข้อความ** = ตัวหนา · วางลิงก์ https:// แล้วกดได้');
     const iBody = input(d.body, LIM.body, 'โปรแกรมนี้ทำอะไรได้บ้าง เหมาะกับใคร เริ่มใช้อย่างไร', function (v) { d.body = v; }, true);
     iBody.style.minHeight = '140px';
     f.appendChild(iBody); f.appendChild(counter(iBody, LIM.body)); L.appendChild(f);
     /* 8 หัวข้ออื่น ๆ */
-    f = field('8 · รายละเอียดอื่น ๆ', false, 'เพิ่มหัวข้อเองได้ เช่น วิธีติดตั้ง · ความต้องการของเครื่อง · ผู้พัฒนา · ติดต่อ');
+    f = field('8 · รายละเอียดอื่น ๆ', false, 'เพิ่มหัวข้อเองได้ เช่น วิธีติดตั้ง · ความต้องการของเครื่อง · ผู้พัฒนา · ติดต่อ · ข้อความใช้รูปแบบเดียวกับข้อ 7');
     const mBox = el('div', 'pa-list'); f.appendChild(mBox);
     const drawM = function () {
       mBox.textContent = '';

@@ -75,7 +75,7 @@
   function checkPath(p) {
     if (!/^\/[A-Za-z0-9_-][A-Za-z0-9\/_.-]{0,199}$/.test(p) || p.indexOf('..') >= 0 || p.indexOf('//') >= 0)
       fail('ลิงก์ในเว็บเกมเพลินไม่ถูกต้อง — เช่น /cert/admin');
-    if (/^\/kan-adventure/i.test(p)) fail('เกมอยู่ในหมวดเกมแล้ว — ระบบอื่น ๆ ใช้กับโปรแกรมที่ไม่ใช่เกม');
+    if (/^\/kan-adventure/i.test(p)) fail('เกมอยู่ในหมวดเกมแล้ว — ระบบและโปรแกรม ใช้กับโปรแกรมที่ไม่ใช่เกม');
     return { kind: 'own', href: p, host: 'gameplearn.com', site: 'ระบบของเกมเพลิน' };
   }
   function siteName(host) {
@@ -109,6 +109,52 @@
     if (c.kind === 'ext') { a.setAttribute('data-leave', ''); if (c.site) a.setAttribute('data-site', c.site); }
     if (name) { var s = el('span', 'sr-only', ' ' + name); a.appendChild(s); }
     return a;
+  }
+
+  /* [V.1.6.54 · รบ-2 · รบ-3] ข้อความรายละเอียด → ย่อหน้า · รายการ · ตัวหนา · ลิงก์ที่กดได้
+     รูปแบบที่ครูพิมพ์ได้: เว้นบรรทัดว่าง = ย่อหน้าใหม่ · บรรทัดขึ้นต้น "- " = รายการ · **ข้อความ** = ตัวหนา
+     · ลิงก์ https://… ที่ผ่านกติกาลิงก์ = กดได้ (เว็บภายนอกมีกล่องบอกก่อนออก) · อย่างอื่นเป็นตัวอักษรตามที่พิมพ์
+     ⛔ ไม่ตีความ HTML — สร้างทีละส่วนด้วย createElement + textContent */
+  var URL_RE = /https:\/\/[^\s<>"'`]+/g;
+  function inline(parent, text) {
+    String(text).split(/(\*\*[^*\n]+\*\*)/).forEach(function (part) {
+      if (/^\*\*[^*\n]+\*\*$/.test(part)) { var b = el('strong'); links(b, part.slice(2, -2)); parent.appendChild(b); }
+      else links(parent, part);
+    });
+  }
+  function links(parent, text) {
+    var last = 0, m;
+    URL_RE.lastIndex = 0;
+    while ((m = URL_RE.exec(text))) {
+      var raw = m[0].replace(/[.,;:!?)\]]+$/, '');          /* เครื่องหมายท้ายประโยคไม่ใช่ส่วนของลิงก์ */
+      var c = kindOf(raw);
+      if (!c) continue;
+      if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var a = linkBtn(c, raw, 'prog-link');
+      parent.appendChild(a);
+      last = m.index + raw.length;
+      URL_RE.lastIndex = last;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+  }
+  function rich(text) {
+    var d = el('div', 'prog-body');
+    String(text || '').replace(/\r/g, '').split(/\n{2,}/).forEach(function (blk) {
+      if (!blk.trim()) return;
+      var lines = blk.split('\n'), ul = null, p = null;
+      lines.forEach(function (ln) {
+        if (/^\s*[-•]\s+/.test(ln)) {
+          p = null;
+          if (!ul) { ul = el('ul'); d.appendChild(ul); }
+          var li = el('li'); inline(li, ln.replace(/^\s*[-•]\s+/, '')); ul.appendChild(li);
+        } else {
+          ul = null;
+          if (!p) { p = el('p'); d.appendChild(p); } else p.appendChild(el('br'));
+          inline(p, ln);
+        }
+      });
+    });
+    return d;
   }
 
   /* การ์ดหนึ่งใบ (หน้าแรก + ตัวอย่างในหน้าผู้ดูแล) */
@@ -226,5 +272,5 @@
     ask(a);
   });
 
-  window.GPProg = { checkLink: checkLink, kindOf: kindOf, imgSrc: imgSrc, card: card, load: load, loadOne: loadOne, el: el, linkBtn: linkBtn, hasBad: hasBad, FALLBACK: FALLBACK };
+  window.GPProg = { checkLink: checkLink, kindOf: kindOf, imgSrc: imgSrc, card: card, load: load, loadOne: loadOne, rich: rich, el: el, linkBtn: linkBtn, hasBad: hasBad, FALLBACK: FALLBACK };
 })();
